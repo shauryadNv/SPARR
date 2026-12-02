@@ -31,8 +31,9 @@
 #   latency_campaign.sh run [--group A,B,C,D] [--only STEP,STEP] [--from STEP] [--force]
 #       every selected step, back to back; finished steps are skipped, so after a
 #       stop just run the same command again
-#   latency_campaign.sh report                     success, cycle time, smoothness and
-#                                                  timing per step -> data/eval/<campaign>/_report
+#   latency_campaign.sh report                     success, cycle time, smoothness and timing per
+#                                                  step, and timing vs success over this campaign's
+#                                                  recordings only -> data/eval/<campaign>/_report
 #   latency_campaign.sh pause | resume | status
 #
 # Layout (SPARR_CAMPAIGN=latency_dec02 by default):
@@ -323,12 +324,26 @@ cmd_lat_report() {
   say "success, cycle time, smoothness and timing per step"
   cexec python3 -m sparr_phase1_collection.experiment_metrics "${dirs[@]}" --group-by folder \
     --csv "${REPORT}/conditions.csv" --trials-csv "${REPORT}/trials.csv" | tee "${REPORT}/conditions.txt"
+  # Timing against success, from this campaign's recordings only: first the steps
+  # with no injected delay (timing as the rig produces it), then every step.
+  local natural=() line kind latency
+  for d in "${dirs[@]}"; do
+    line=$(step_line "$(basename "${d}")"); kind=$(cut -d'|' -f3 <<<"${line}"); latency=$(cut -d'|' -f5 <<<"${line}")
+    [[ ${kind} == eval && ${latency} == - ]] && natural+=("${d}")
+  done
+  if (( ${#natural[@]} )); then
+    say "timing vs success, steps without injected delay: ${natural[*]##*/}"
+    cexec python3 -m sparr_phase1_collection.experiment_metrics "${natural[@]}" --group-by folder \
+      --retrospective >"${REPORT}/retrospective_no_injection.txt" || say "retrospective (no injection) failed"
+  fi
+  cexec python3 -m sparr_phase1_collection.experiment_metrics "${dirs[@]}" --group-by folder \
+    --retrospective >"${REPORT}/retrospective_all_steps.txt" || say "retrospective (all steps) failed"
   for d in "${dirs[@]}"; do
     compgen -G "${d}/pilot_trace/*.npz" >/dev/null || continue
     cexec python3 -m sparr_phase1_collection.latency_report "${d}" >"${REPORT}/latency_$(basename "${d}").txt" ||
       say "no latency report for $(basename "${d}")"
   done
-  say "report: ${REPORT}  (conditions.txt/.csv, trials.csv, latency_<step>.txt)"
+  say "report: ${REPORT}  (conditions.txt/.csv, trials.csv, retrospective_*.txt, latency_<step>.txt)"
 }
 
 case ${1:-} in
