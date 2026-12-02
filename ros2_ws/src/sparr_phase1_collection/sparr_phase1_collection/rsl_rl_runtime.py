@@ -367,6 +367,13 @@ def load_rsl_rl_policy(
         env_yaml = env_yaml or resolved_env
     agent_config = load_yaml_mapping(agent_yaml)
     env_config = load_yaml_mapping(env_yaml)
+    from .vision_policy import is_vision_policy_config, load_vision_policy
+
+    if is_vision_policy_config(agent_config):
+        # isaaclab_training RecurrentCNNModel (wrist-camera) checkpoints.
+        return load_vision_policy(
+            checkpoint_path, agent_yaml=agent_yaml, env_yaml=env_yaml, device=device, seed=seed
+        )
     spec = build_phase1_policy_spec(agent_config, env_config)
 
     torch = _torch()

@@ -1,0 +1,74 @@
+# SPARR free-motion recording: random Cartesian target steps with the plug in
+# the gripper, well clear of the socket, for learning the arm's own dynamics
+# under SPARR's controller. Not collection or training data; no cameras, no
+# policy. Every tick (policy.control_rate_hz in phase1_live.yaml) commands
+#   flange target = measured flange pose (+) action * action_scale
+# exactly as the policy's actions are commanded, through the same controller.
+#   docker/phase1/session.sh freemotion [--cycles N] [--yes] [--shadow]
+# Robot, topics, control rate and socket pose come from phase1_live.yaml. The
+# start pose is wherever the arm is when the run starts.
+
+free_motion:
+  # One .h5 per run; relative to the repository root.
+  output_directory: data/free_motion
+  seed: 0
+
+  # Metres and radians per unit action: the policy's position_scale and
+  # orientation_scale (both 0.002 now, both 0.004 in the 16-18 Sep sessions).
+  # With max_action 1 a step is up to 2 mm / 2 mrad per axis at 0.002 and
+  # 4 mm / 4 mrad at 0.004.
+  action_scales: [0.002, 0.004]
+
+  # held: a random action held for held_steps ticks, then the next (1 tick is
+  # the step-to-step chatter the policy shows). smooth: half-cosine ramps
+  # between random actions smooth_knot_steps ticks apart.
+  modes: [held, smooth]
+  held_steps: [1, 8]
+  smooth_knot_steps: [4, 15]
+
+  # Each cycle runs every (scale, mode) pair once, in shuffled order, for
+  # segment_duration_s each: 6 cycles x 4 x 60 s = 24 min of random motion,
+  # plus a few seconds per segment to recenter and rest (~25 min in all).
+  segment_duration_s: 60.0
+  cycles: 6
+
+  # Per axis of each random action: 0 with zero_probability, +-max_action with
+  # saturate_probability (the policy saturates most of the time), otherwise
+  # uniform in between. max_action is one value or six (x y z rx ry rz); 1 is
+  # the policy's clip.
+  max_action: 1.0
+  zero_probability: 0.1
+  saturate_probability: 0.4
+
+  # Before its random motion, each segment returns to the start pose and holds
+  # zero action for rest_s, so every segment starts from rest at the same pose.
+  rest_s: 1.0
+  recenter_tolerance_m: 0.0015
+  recenter_tolerance_rad: 0.002
+  recenter_timeout_s: 10.0
+
+  # Also record every RobotStates message (about 1 kHz), not only the ticks.
+  record_stream: true
+
+  workspace:
+    # Box around the start pose the motion stays in: it turns back at the edge.
+    # Rotation is per world axis of the rotation vector.
+    half_extent_m: [0.03, 0.03, 0.025]
+    half_extent_rad: [0.08, 0.08, 0.08]
+    # A target further outside the box than this stops the run.
+    hard_margin_m: 0.015
+    hard_margin_rad: 0.03
+    # The tool keypoint (~4 cm behind the plug tip) never goes below this
+    # height above the socket opening; the plug meets the rim at ~44 mm. The
+    # run will not start unless the whole box (with margins) is above it, so
+    # start about 11 cm (keypoint) above the opening, or ~4 cm above the usual
+    # trial start, or move the arm sideways, away from the socket.
+    min_keypoint_height_above_socket_m: 0.07
+
+  contact_guard:
+    # Stop if the external wrench estimate stays above these for
+    # consecutive_ticks ticks. Free motion in the recorded sessions reads up
+    # to ~17 N and ~1.4 Nm.
+    max_force_n: 30.0
+    max_torque_nm: 3.0
+    consecutive_ticks: 2

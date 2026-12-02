@@ -90,10 +90,23 @@ class ActionPipelineConfig:
         object.__setattr__(self, "action_clip", action_clip)
 
     @classmethod
-    def from_policy_spec(cls, spec: "Phase1PolicySpec") -> "ActionPipelineConfig":
+    def from_policy_spec(
+        cls, spec: "Phase1PolicySpec", scale_multiplier: float = 1.0
+    ) -> "ActionPipelineConfig":
+        """Build from the checkpoint scales, times ``scale_multiplier``.
+
+        The multiplier (``policy.action_scale_multiplier``) shrinks or grows the
+        commanded pose delta per normalized action unit, applied to both position
+        and orientation; normalized actions and labels keep their meaning.
+        """
+        multiplier = float(scale_multiplier)
+        if not np.isfinite(multiplier) or multiplier <= 0.0:
+            raise ValueError("scale_multiplier must be positive and finite")
         return cls(
-            position_scale=spec.position_scale,
-            orientation_scale=spec.orientation_scale,
+            position_scale=tuple(multiplier * float(v) for v in _scale3(spec.position_scale, "position_scale")),
+            orientation_scale=tuple(
+                multiplier * float(v) for v in _scale3(spec.orientation_scale, "orientation_scale")
+            ),
             action_clip=spec.training_action_clip,
         )
 

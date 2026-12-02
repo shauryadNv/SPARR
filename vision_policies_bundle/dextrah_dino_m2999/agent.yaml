@@ -1,0 +1,126 @@
+seed: 42
+device: cuda:0
+num_steps_per_env: 16
+init_at_random_ep_len: true
+max_iterations: 3000
+empirical_normalization: false
+obs_groups:
+  student:
+  - policy
+  - wrist_1
+  - wrist_2
+  teacher:
+  - teacher
+clip_actions: 1.0
+check_for_nan: true
+save_interval: 100
+experiment_name: cfs_recipe_dex_dino_fee68c638a_g8e512_i3000
+run_name: a1
+logger: tensorboard
+neptune_project: isaaclab
+wandb_project: isaaclab
+resume: false
+load_run: .*
+load_checkpoint: /osmo/data/input/1/custom_9e507_m550.pt
+class_name: DistillationRunner
+student:
+  class_name: isaaclab_training.rl.recurrent_cnn_model:RecurrentCNNModel
+  hidden_dims:
+  - 512
+  - 512
+  activation: elu
+  obs_normalization: true
+  distribution_cfg:
+    class_name: GaussianDistribution
+    init_std: 1.0
+    std_type: log
+  rnn_type: lstm
+  rnn_hidden_dim: 1024
+  rnn_num_layers: 1
+  cnn_cfg: null
+  image_encoder: dextrah
+  fusion_cfg:
+    out_features: 128
+    pretrained: true
+    n_embd: 128
+    heads: 4
+    layers: 2
+    dropout: 0.1
+    pooled_hw: !!python/tuple
+    - 8
+    - 16
+    backbone: dinov2_vits14
+  rnn_layer_norm: true
+  rnn_concat_input: true
+  resnet_layers: 3
+  resnet_pretrained: true
+  resnet_feature_channels: 64
+  shared_encoder: true
+  image_latent_dim: null
+  aux_dim: 9
+  aux_hidden_dims:
+  - 512
+  - 256
+teacher:
+  class_name: RNNModel
+  hidden_dims:
+  - 256
+  - 128
+  - 64
+  activation: elu
+  obs_normalization: true
+  distribution_cfg:
+    class_name: HeteroscedasticGaussianDistribution
+    init_std: 1.0
+    std_type: log
+  rnn_type: lstm
+  rnn_hidden_dim: 256
+  rnn_num_layers: 2
+algorithm:
+  class_name: isaaclab_training.rl.distillation:DextrahDistillation
+  num_learning_epochs: 1
+  learning_rate: 0.0001
+  gradient_length: 1
+  max_grad_norm: 1.0
+  optimizer: adam
+  loss_type: reverse_kl_smooth_l1
+  aux_obs_group: aux
+  aux_loss_coef: 20.0
+  image_augmentation:
+    enabled: true
+    brightness: !!python/tuple
+    - 0.85
+    - 1.5
+    contrast: !!python/tuple
+    - 0.5
+    - 1.5
+    saturation: !!python/tuple
+    - 0.5
+    - 1.5
+    hue: 0.5
+    channel_gain: !!python/tuple
+    - 1.0
+    - 1.0
+    noise_std: !!python/tuple
+    - 0.0
+    - 0.0
+    blur_prob: 0.0
+    motion_blur_prob: 0.1
+    motion_blur_kernels: !!python/tuple
+    - 3
+    - 5
+    - 7
+    motion_blur_alpha: 0.7
+    affine_scale: 0.0
+    affine_shift: 0.0
+    delay_prob: 0.0
+    background_prob: 0.5
+    background_images: /osmo/data/input/1/coco500_96.npz
+  min_teacher_std: 0.001
+  init_student_from_teacher: false
+  init_zero_new_inputs: true
+  student_teacher_shared_obs: 9
+  freeze_encoder_updates: -1
+  encoder_lr_scale: 1.0
+  encoder_warmup_updates: 0
+policy: {}

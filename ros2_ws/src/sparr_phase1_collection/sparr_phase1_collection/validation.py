@@ -412,8 +412,19 @@ def _validate_trial(
     if accepted:
         report.accepted_trial_count += 1
 
+    reset_steps = int(_attr(trial.attrs.get("reset_step_count", 0)))
     for path, dataset in datasets.items():
         dataset_location = f"{location}/{path}"
+        if path.startswith("reset/"):
+            # The motion back to the start before the rollout (demo replay's
+            # reverse reset); one row per control tick, apart from the rollout.
+            if dataset.ndim < 1 or dataset.shape[0] != reset_steps:
+                report.add_error(
+                    "reset_length",
+                    dataset_location,
+                    f"expected {reset_steps} reset rows (reset_step_count)",
+                )
+            continue
         if not path.startswith(("observations/", "actions/", "labels/")):
             report.add_error(
                 "dataset_namespace",

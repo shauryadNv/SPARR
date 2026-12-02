@@ -39,6 +39,8 @@ setup(
             "sparr_phase1_recover = sparr_phase1_collection.recover:main",
             "sparr_phase1_summary = sparr_phase1_collection.summary:main",
             "sparr_phase1_replay = sparr_phase1_collection.replay:main",
+            "sparr_demo_replay = sparr_phase1_collection.demo_replay_node:replay_main",
+            "sparr_free_motion = sparr_phase1_collection.free_motion_node:main",
             "sparr_phase1_camera = sparr_phase1_collection.camera_node:main",
         ],
     },

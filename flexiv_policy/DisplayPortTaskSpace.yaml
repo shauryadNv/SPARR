@@ -1,0 +1,84 @@
+models:
+  DisplayPortTaskSpace:
+    inputs:
+    - name: eef_pos
+      dtype: float32
+      shape: [1, 3]
+      type: tensor
+      kind: state/body/position
+      element_names: [[x, y, z]]
+      source: eef_pose_pos
+    - name: eef_rot_6d
+      dtype: float32
+      shape: [1, 6]
+      type: tensor
+      kind: state/body/rotation_6d
+      element_names: [[r00, r01, r02, r10, r11, r12]]
+      source: eef_pose_rot6d
+    - name: socket_kp_pos
+      dtype: float32
+      shape: [1, 3]
+      type: tensor
+      kind: state/body/position
+      element_names: [[x, y, z]]
+      source: socket_kp_pose_pos
+    - name: socket_kp_rot_6d
+      dtype: float32
+      shape: [1, 6]
+      type: tensor
+      kind: state/body/rotation_6d
+      element_names: [[r00, r01, r02, r10, r11, r12]]
+      source: socket_kp_pose_rot6d
+    - name: actor_state_0_in
+      dtype: float32
+      shape: [2, 1, 256]
+      type: tensor
+    - name: actor_state_1_in
+      dtype: float32
+      shape: [2, 1, 256]
+      type: tensor
+    outputs:
+    - name: arm_action
+      dtype: float32
+      shape: [1, 6]
+      type: tensor
+      kind: target/body/pose_relative
+      element_names: [[delta_x, delta_y, delta_z, delta_axis_angle_x, delta_axis_angle_y,
+          delta_axis_angle_z]]
+      isaaclab_connection: action:arm_action:pose_rel
+      target_types:
+      - pose_rel
+    - name: actor_state_0_out
+      dtype: float32
+      shape: [2, 1, 256]
+      type: tensor
+    - name: actor_state_1_out
+      dtype: float32
+      shape: [2, 1, 256]
+      type: tensor
+    parameters:
+      model_path: DisplayPortTaskSpace.onnx
+      md5sum: 8730bc327062b7ede832f64337e3a95b
+      sha256sum: 5e16784c0d7c0eb81cacce8a74ca6d498b7a9f9f30fe194f642184ebbfcd7784
+      backend: onnx
+      opset_version: 20
+
+pipeline:
+  data_flow: {}
+  feedback_flow:
+    DisplayPortTaskSpace/actor_state_0_out: [DisplayPortTaskSpace/actor_state_0_in]
+    DisplayPortTaskSpace/actor_state_1_out: [DisplayPortTaskSpace/actor_state_1_in]
+  initial_values: DisplayPortTaskSpace_initial_values.safetensors
+  inputs:
+    DisplayPortTaskSpace: [eef_pos, eef_rot_6d, socket_kp_pos, socket_kp_rot_6d]
+  outputs:
+    DisplayPortTaskSpace: [arm_action]
+
+system information:
+  cuda version: '12.8'
+  leapp config version: '1.3'
+  leapp version: 0.6.0
+  os: Ubuntu 24.04
+  python version: 3.12.13
+  torch version: 2.10.0+cu128
+

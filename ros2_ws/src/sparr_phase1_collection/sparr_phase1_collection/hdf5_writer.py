@@ -35,6 +35,7 @@ from .hdf5_schema import (
     SCHEMA_VERSION,
     SUPPORTED_CAMERA_NAMES,
     encode_enabled_cameras,
+    flatten_mapping,
     is_extension_path,
     normalize_enabled_cameras,
     normalize_record_paths,
@@ -367,6 +368,9 @@ class TrialWriter:
         self._action_count = 0
         self._pending_action_index: int | None = None
         self._finished = False
+        #: ``reset/`` rows: the arm's motion back to this trial's start.
+        self._reset_datasets: dict[str, h5py.Dataset] = {}
+        self._reset_count = 0
         initial_attrs = {
             "trial_uuid": str(trial_id or uuid.uuid4()),
             "attempt_index": int(attempt_index),
@@ -450,6 +454,76 @@ class TrialWriter:
                 self._pending_action_index = None
             self._session._note_append()
             return index
+
+    def append_reset_step(
+        self, observation: Mapping[str, Any], command: Mapping[str, Any]
+    ) -> int:
+        """Append one control tick of the reset that precedes this trial's rollout.
+
+        Written under ``reset/``, apart from the rollout's datasets, so the
+        rollout's step alignment is untouched: ``reset/observations/...`` has the
+        rollout's observation layout and ``reset/command/...`` what was commanded.
+        A field absent from a row is filled with its dataset's fill value.
+        """
+
+        with self._session._lock:
+            self._ensure_live()
+            rows = {
+                f"reset/{path}": (path, value)
+                for path, value in normalize_record_paths(
+                    observation, record_kind="observation"
+                ).items()
+            }
+            for key, value in flatten_mapping(command).items():
+                rows[f"reset/command/{key}"] = (f"reset/command/{key}", value)
+            index = self._reset_count
+            for path, (schema_path, value) in rows.items():
+                if _has_forbidden_path_token(path):
+                    raise ValueError(f"Forbidden dataset path: {path}")
+                if path not in self._reset_datasets:
+                    self._reset_datasets[path] = self._create_reset_dataset(
+                        path, schema_path, value, prior_rows=index
+                    )
+            prepared = {
+                path: self._coerce_value(rows[path][0], rows[path][1], dataset)
+                for path, dataset in self._reset_datasets.items()
+                if path in rows
+            }
+            for path, dataset in self._reset_datasets.items():
+                dataset.resize(index + 1, axis=0)
+                dataset[index] = prepared[path] if path in prepared else dataset.fillvalue
+            self._reset_count += 1
+            self._group.attrs.modify("reset_step_count", self._reset_count)
+            self._session._note_append()
+            return index
+
+    def _create_reset_dataset(
+        self, path: str, schema_path: str, value: Any, *, prior_rows: int
+    ) -> h5py.Dataset:
+        schema_spec = ALL_DATASET_SPECS.get(schema_path)
+        if schema_spec is not None:
+            dtype, tail_shape, fill_value = (
+                schema_spec.numpy_dtype(), np.asarray(value).shape, schema_spec.fill_value
+            )
+        else:
+            dtype, tail_shape, fill_value = _extension_dtype_and_shape(value)
+        parent_path, leaf = path.rsplit("/", 1)
+        parent = self._group.require_group(parent_path)
+        chunks = (1, *tail_shape) if tail_shape else (min(256, max(1, self._session.flush_every)),)
+        use_compression = bool(tail_shape) and h5py.check_string_dtype(np.dtype(dtype)) is None
+        dataset = parent.create_dataset(
+            leaf,
+            shape=(prior_rows, *tail_shape),
+            maxshape=(None, *tail_shape),
+            chunks=chunks,
+            dtype=dtype,
+            fillvalue=fill_value,
+            compression="lzf" if use_compression else None,
+        )
+        dataset.attrs["schema_defined"] = schema_spec is not None
+        if schema_spec is not None and schema_spec.unit:
+            dataset.attrs["unit"] = schema_spec.unit
+        return dataset
 
     def append_action(self, record: Mapping[str, Any]) -> int:
         """Append an action generated from the latest observation.

@@ -1,0 +1,179 @@
+[INFO]: Node context initialized: DisplayPortWristCamera
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method float but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method float but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[INFO]: Adding 2 state outputs: ['actor_state_0', 'actor_state_1']
+[DEBUG]: Rewrote 3 tensor-method call_function node(s) to call_method: ['float', 'float', 'unflatten']
+[DEBUG]: Compiled graph module for DisplayPortWristCamera:
+graph():
+    %eef_pos : [num_users=1] = placeholder[target=eef_pos]
+    %eef_rot_6d : [num_users=1] = placeholder[target=eef_rot_6d]
+    %cat : [num_users=1] = call_function[target=torch.cat](args = ([%eef_pos, %eef_rot_6d],), kwargs = {dim: -1})
+    %wrist_1 : [num_users=1] = placeholder[target=wrist_1]
+    %wrist_2 : [num_users=1] = placeholder[target=wrist_2]
+    %actor_state_0 : [num_users=1] = placeholder[target=actor_state_0]
+    %actor_state_1 : [num_users=1] = placeholder[target=actor_state_1]
+    %cat_1 : [num_users=1] = call_function[target=torch.cat](args = ([%cat],), kwargs = {dim: -1})
+    %_tensor_constant0 : [num_users=1] = get_attr[target=_tensor_constant0]
+    %sub : [num_users=1] = call_function[target=torch.sub](args = (%cat_1, %_tensor_constant0), kwargs = {})
+    %_tensor_constant1 : [num_users=1] = get_attr[target=_tensor_constant1]
+    %div : [num_users=1] = call_function[target=torch.div](args = (%sub, %_tensor_constant1), kwargs = {})
+    %reshape : [num_users=1] = call_function[target=torch.reshape](args = (%wrist_1, (-1, 3, 64, 64)), kwargs = {})
+    %reshape_1 : [num_users=1] = call_function[target=torch.reshape](args = (%wrist_2, (-1, 3, 64, 64)), kwargs = {})
+    %float_1 : [num_users=1] = call_method[target=float](args = (%reshape,), kwargs = {})
+    %div_1 : [num_users=1] = call_function[target=torch.div](args = (%float_1, 255.0), kwargs = {})
+    %sub_1 : [num_users=1] = call_function[target=torch.sub](args = (%div_1, 0.5), kwargs = {})
+    %_tensor_constant2 : [num_users=1] = get_attr[target=_tensor_constant2]
+    %_tensor_constant3 : [num_users=1] = get_attr[target=_tensor_constant3]
+    %conv2d : [num_users=1] = call_function[target=torch.conv2d](args = (%sub_1, %_tensor_constant2, %_tensor_constant3, (2, 2), (0, 0), (1, 1), 1), kwargs = {})
+    %elu : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%conv2d,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant4 : [num_users=1] = get_attr[target=_tensor_constant4]
+    %_tensor_constant5 : [num_users=1] = get_attr[target=_tensor_constant5]
+    %conv2d_1 : [num_users=1] = call_function[target=torch.conv2d](args = (%elu, %_tensor_constant4, %_tensor_constant5, (1, 1), (0, 0), (1, 1), 1), kwargs = {})
+    %elu_1 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%conv2d_1,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant6 : [num_users=1] = get_attr[target=_tensor_constant6]
+    %_tensor_constant7 : [num_users=1] = get_attr[target=_tensor_constant7]
+    %conv2d_2 : [num_users=1] = call_function[target=torch.conv2d](args = (%elu_1, %_tensor_constant6, %_tensor_constant7, (1, 1), (0, 0), (1, 1), 1), kwargs = {})
+    %elu_2 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%conv2d_2,), kwargs = {alpha: 1.0, inplace: False})
+    %flatten : [num_users=1] = call_function[target=torch.flatten](args = (%elu_2, 2), kwargs = {})
+    %softmax : [num_users=2] = call_function[target=torch.softmax](args = (%flatten,), kwargs = {dim: -1})
+    %_tensor_constant8 : [num_users=1] = get_attr[target=_tensor_constant8]
+    %mul : [num_users=1] = call_function[target=torch.mul](args = (%softmax, %_tensor_constant8), kwargs = {})
+    %sum_1 : [num_users=1] = call_function[target=torch.sum](args = (%mul, -1), kwargs = {})
+    %_tensor_constant9 : [num_users=1] = get_attr[target=_tensor_constant9]
+    %mul_1 : [num_users=1] = call_function[target=torch.mul](args = (%softmax, %_tensor_constant9), kwargs = {})
+    %sum_2 : [num_users=1] = call_function[target=torch.sum](args = (%mul_1, -1), kwargs = {})
+    %cat_2 : [num_users=1] = call_function[target=torch.cat](args = ([%sum_1, %sum_2],), kwargs = {dim: -1})
+    %reshape_2 : [num_users=1] = call_function[target=torch.reshape](args = (%cat_2, (1, -1)), kwargs = {})
+    %float_2 : [num_users=1] = call_method[target=float](args = (%reshape_1,), kwargs = {})
+    %div_2 : [num_users=1] = call_function[target=torch.div](args = (%float_2, 255.0), kwargs = {})
+    %sub_2 : [num_users=1] = call_function[target=torch.sub](args = (%div_2, 0.5), kwargs = {})
+    %_tensor_constant10 : [num_users=1] = get_attr[target=_tensor_constant10]
+    %_tensor_constant11 : [num_users=1] = get_attr[target=_tensor_constant11]
+    %conv2d_3 : [num_users=1] = call_function[target=torch.conv2d](args = (%sub_2, %_tensor_constant10, %_tensor_constant11, (2, 2), (0, 0), (1, 1), 1), kwargs = {})
+    %elu_3 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%conv2d_3,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant12 : [num_users=1] = get_attr[target=_tensor_constant12]
+    %_tensor_constant13 : [num_users=1] = get_attr[target=_tensor_constant13]
+    %conv2d_4 : [num_users=1] = call_function[target=torch.conv2d](args = (%elu_3, %_tensor_constant12, %_tensor_constant13, (1, 1), (0, 0), (1, 1), 1), kwargs = {})
+    %elu_4 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%conv2d_4,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant14 : [num_users=1] = get_attr[target=_tensor_constant14]
+    %_tensor_constant15 : [num_users=1] = get_attr[target=_tensor_constant15]
+    %conv2d_5 : [num_users=1] = call_function[target=torch.conv2d](args = (%elu_4, %_tensor_constant14, %_tensor_constant15, (1, 1), (0, 0), (1, 1), 1), kwargs = {})
+    %elu_5 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%conv2d_5,), kwargs = {alpha: 1.0, inplace: False})
+    %flatten_1 : [num_users=1] = call_function[target=torch.flatten](args = (%elu_5, 2), kwargs = {})
+    %softmax_1 : [num_users=2] = call_function[target=torch.softmax](args = (%flatten_1,), kwargs = {dim: -1})
+    %_tensor_constant16 : [num_users=1] = get_attr[target=_tensor_constant16]
+    %mul_2 : [num_users=1] = call_function[target=torch.mul](args = (%softmax_1, %_tensor_constant16), kwargs = {})
+    %sum_3 : [num_users=1] = call_function[target=torch.sum](args = (%mul_2, -1), kwargs = {})
+    %_tensor_constant17 : [num_users=1] = get_attr[target=_tensor_constant17]
+    %mul_3 : [num_users=1] = call_function[target=torch.mul](args = (%softmax_1, %_tensor_constant17), kwargs = {})
+    %sum_4 : [num_users=1] = call_function[target=torch.sum](args = (%mul_3, -1), kwargs = {})
+    %cat_3 : [num_users=1] = call_function[target=torch.cat](args = ([%sum_3, %sum_4],), kwargs = {dim: -1})
+    %reshape_3 : [num_users=1] = call_function[target=torch.reshape](args = (%cat_3, (1, -1)), kwargs = {})
+    %cat_4 : [num_users=1] = call_function[target=torch.cat](args = ([%div, %reshape_2, %reshape_3],), kwargs = {dim: -1})
+    %unsqueeze : [num_users=1] = call_function[target=torch.unsqueeze](args = (%cat_4, 0), kwargs = {})
+    %_tensor_constant18 : [num_users=1] = get_attr[target=_tensor_constant18]
+    %_tensor_constant19 : [num_users=1] = get_attr[target=_tensor_constant19]
+    %_tensor_constant20 : [num_users=1] = get_attr[target=_tensor_constant20]
+    %_tensor_constant21 : [num_users=1] = get_attr[target=_tensor_constant21]
+    %_tensor_constant22 : [num_users=1] = get_attr[target=_tensor_constant22]
+    %_tensor_constant23 : [num_users=1] = get_attr[target=_tensor_constant23]
+    %_tensor_constant24 : [num_users=1] = get_attr[target=_tensor_constant24]
+    %_tensor_constant25 : [num_users=1] = get_attr[target=_tensor_constant25]
+    %lstm : [num_users=3] = call_function[target=torch.lstm](args = (%unsqueeze, (%actor_state_0, %actor_state_1), [%_tensor_constant18, %_tensor_constant19, %_tensor_constant20, %_tensor_constant21, %_tensor_constant22, %_tensor_constant23, %_tensor_constant24, %_tensor_constant25], True, 2, 0.0, False, False, False), kwargs = {})
+    %getitem : [num_users=1] = call_function[target=operator.getitem](args = (%lstm, 0), kwargs = {})
+    %getitem_1 : [num_users=1] = call_function[target=operator.getitem](args = (%lstm, 1), kwargs = {})
+    %getitem_2 : [num_users=1] = call_function[target=operator.getitem](args = (%lstm, 2), kwargs = {})
+    %squeeze : [num_users=1] = call_function[target=torch.squeeze](args = (%getitem, 0), kwargs = {})
+    %_tensor_constant26 : [num_users=1] = get_attr[target=_tensor_constant26]
+    %_tensor_constant27 : [num_users=1] = get_attr[target=_tensor_constant27]
+    %linear : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%squeeze, %_tensor_constant26, %_tensor_constant27), kwargs = {})
+    %elu_6 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%linear,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant28 : [num_users=1] = get_attr[target=_tensor_constant28]
+    %_tensor_constant29 : [num_users=1] = get_attr[target=_tensor_constant29]
+    %linear_1 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%elu_6, %_tensor_constant28, %_tensor_constant29), kwargs = {})
+    %elu_7 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%linear_1,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant30 : [num_users=1] = get_attr[target=_tensor_constant30]
+    %_tensor_constant31 : [num_users=1] = get_attr[target=_tensor_constant31]
+    %linear_2 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%elu_7, %_tensor_constant30, %_tensor_constant31), kwargs = {})
+    %elu_8 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%linear_2,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant32 : [num_users=1] = get_attr[target=_tensor_constant32]
+    %_tensor_constant33 : [num_users=1] = get_attr[target=_tensor_constant33]
+    %linear_3 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%elu_8, %_tensor_constant32, %_tensor_constant33), kwargs = {})
+    %unflatten : [num_users=1] = call_method[target=unflatten](args = (%linear_3, -1, [2, 6]), kwargs = {})
+    %getitem_3 : [num_users=1] = call_function[target=operator.getitem](args = (%unflatten, (Ellipsis, 0, slice(None, None, None))), kwargs = {})
+    %clamp : [num_users=1] = call_function[target=torch.clamp](args = (%getitem_3, -1.0, 1.0), kwargs = {})
+    %_tensor_constant34 : [num_users=1] = get_attr[target=_tensor_constant34]
+    %mul_4 : [num_users=1] = call_function[target=torch.mul](args = (%clamp, %_tensor_constant34), kwargs = {})
+    return (mul_4, getitem_1, getitem_2)
+[DEBUG]: Graph module inputs: ['eef_pos', 'eef_rot_6d', 'wrist_1', 'wrist_2', 'actor_state_0', 'actor_state_1']
+[DEBUG]: Graph module outputs: ['arm_action', 'actor_state_0', 'actor_state_1']
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[SECTION]: Discovered 1 nodes
+
+[SECTION]: Compiling DisplayPortWristCamera
+
+[INFO]: [DisplayPortWristCamera] Renaming overlapping ONNX input/output names: ['actor_state_0', 'actor_state_1']
+[DEBUG]: changing input name from actor_state_0 to actor_state_0_in for model DisplayPortWristCamera
+[DEBUG]: changing output name from actor_state_0 to actor_state_0_out for model DisplayPortWristCamera
+[DEBUG]: changing input name from actor_state_1 to actor_state_1_in for model DisplayPortWristCamera
+[DEBUG]: changing output name from actor_state_1 to actor_state_1_out for model DisplayPortWristCamera
+[INFO]: Success
+
+[SECTION]: Processing Node Connections Using Tagged Values
+
+[INFO]: Found feedback connection: DisplayPortWristCamera/actor_state_0_out  -> DisplayPortWristCamera/actor_state_0_in
+[INFO]: Found feedback connection: DisplayPortWristCamera/actor_state_1_out  -> DisplayPortWristCamera/actor_state_1_in
+[SECTION]: Discovering graph inputs and outputs
+
+[INFO]: Discovered 4 graph inputs
+[INFO]: Discovered 1 graph outputs
+[SECTION]: Validating connection compatibility
+
+[INFO]: Saving feedback initial values to /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/aacd_m999/DisplayPortWristCamera/DisplayPortWristCamera_initial_values.safetensors
+[SECTION]: Saving 1 models to /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/aacd_m999/DisplayPortWristCamera
+
+[INFO]: Saving DisplayPortWristCamera
+[INFO]: Success
+
+[SECTION]: Compiling graph parameters for 1 nodes
+
+[INFO]: Compiling parameters for DisplayPortWristCamera
+[INFO]: Graph visualization saved as: /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/aacd_m999/DisplayPortWristCamera/DisplayPortWristCamera.png
+[SECTION]: Graph Statistics
+
+[INFO]: - Computation nodes: 1
+[INFO]: - Dangling inputs: 4
+[INFO]: - Dangling outputs: 1
+[INFO]: - Internal connections: 2
+[INFO]: - Total edges: 7
+[SYSTEM]: LEAPP export artifacts saved:
+Export directory: /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/aacd_m999/DisplayPortWristCamera
+Graph YAML: /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/aacd_m999/DisplayPortWristCamera/DisplayPortWristCamera.yaml
+Models:
+- DisplayPortWristCamera: /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/aacd_m999/DisplayPortWristCamera/DisplayPortWristCamera.onnx
+[SECTION]: Validating 1 models
+
+[INFO]: Validating DisplayPortWristCamera...
+[WARNING]: CUDA execution provider not available. Falling back to CPU.
+[INFO]:   [PASS] DisplayPortWristCamera passed validation (5 examples)
+[SECTION]: Validation Summary
+
+[INFO]:   Passed: 1/1

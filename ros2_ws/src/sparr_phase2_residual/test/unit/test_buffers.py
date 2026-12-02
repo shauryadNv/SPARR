@@ -234,10 +234,6 @@ def test_the_online_half_comes_first_in_the_batch():
     action noise is one (B, A) draw, so both are bound to position rather than
     content; reversing the halves changes every loss.
     """
-    rng = np.random.default_rng(0)
-    demo, online = stores(rng)
-    sampler = RLPDSampler(demo, online, batch_size=8)
-
     # Mark the two buffers apart so the halves are identifiable in the batch.
     demo_marked = make_data_store(SPEC, capacity=500, image_size=IMG, seed=0)
     online_marked = make_data_store(SPEC, capacity=500, image_size=IMG, seed=1)
@@ -252,3 +248,215 @@ def test_the_online_half_comes_first_in_the_batch():
     state = np.asarray(batch["observations"]["state"])[:, 0, 0]
     assert (state[:4] == -1.0).all(), "the first half must be online data"
     assert (state[4:] == 1.0).all(), "the second half must be demonstrations"
+
+
+class _FakeStore:
+    """Minimal stand-in: length and a sample() that records what was asked."""
+
+    def __init__(self, n):
+        self.n = n
+        self.asked = []
+
+    def __len__(self):
+        return self.n
+
+    def sample(self, k):
+        self.asked.append(k)
+        return {"batch": k}
+
+
+class TestOnlineOutcomeSplit:
+    @staticmethod
+    def _sampler(fraction, *, batch_size=256, success=1000, failure=1000, demo=1000):
+        return RLPDSampler(
+            demo_store=_FakeStore(demo),
+            online_store=_FakeStore(0),
+            batch_size=batch_size,
+            demo_fraction=0.5,
+            online_success_store=_FakeStore(success),
+            online_failure_store=_FakeStore(failure),
+            online_success_fraction=fraction,
+        )
+
+    def test_unsplit_by_default(self):
+        sampler = RLPDSampler(
+            demo_store=_FakeStore(500), online_store=_FakeStore(500), batch_size=256
+        )
+        assert sampler.split_online is False
+        assert sampler.demo_batch + sampler.online_batch == 256
+
+    def test_the_online_half_is_divided_by_the_fraction(self):
+        sampler = self._sampler(0.25)
+        # 256 total -> 128 demo + 128 online -> 32 success + 96 failure
+        assert (sampler.demo_batch, sampler.online_batch) == (128, 128)
+        assert (sampler.success_batch, sampler.failure_batch) == (32, 96)
+
+    def test_the_split_always_sums_to_the_online_half(self):
+        for fraction in (0.0, 0.1, 0.33, 0.5, 0.75, 1.0):
+            sampler = self._sampler(fraction)
+            assert sampler.success_batch + sampler.failure_batch == sampler.online_batch
+
+    @pytest.mark.parametrize("fraction", [0.0, 1.0])
+    def test_an_extreme_fraction_is_allowed(self, fraction):
+        # 0.0 (failures only) and 1.0 (successes only) are meaningful requests,
+        # unlike an empty demo half, which means the RLPD split has collapsed.
+        sampler = self._sampler(fraction)
+        assert sampler.split_online
+
+    @pytest.mark.parametrize("fraction", [-0.1, 1.5])
+    def test_an_out_of_range_fraction_is_rejected(self, fraction):
+        with pytest.raises(BufferError):
+            self._sampler(fraction)
+
+    def test_the_fraction_needs_both_stores(self):
+        with pytest.raises(BufferError):
+            RLPDSampler(
+                demo_store=_FakeStore(500),
+                online_store=_FakeStore(500),
+                batch_size=256,
+                online_success_fraction=0.5,
+            )
+
+    def test_readiness_asks_only_whether_the_two_together_can_fill_a_batch(self):
+        # The configured share is a preference that degrades, not a gate -- a
+        # starved side must not stall training.
+        sampler = self._sampler(0.5, success=1000, failure=1000)
+        assert sampler.ready and not sampler.degraded
+
+        starved = self._sampler(0.5, success=1000, failure=10)
+        assert starved.ready, "a starved side must degrade, not block"
+        assert starved.degraded
+        s, f = starved.effective_split()
+        assert f == 10 and s == starved.online_batch - 10
+
+        # Only too little data OVERALL blocks.
+        empty = self._sampler(0.5, success=5, failure=5)
+        assert not empty.ready
+
+    def test_degradation_shifts_the_shortfall_to_the_other_side(self):
+        sampler = self._sampler(0.5, success=0, failure=5000)
+        s, f = sampler.effective_split()
+        assert s == 0
+        assert f == sampler.online_batch, "the whole online half comes from failures"
+        assert sampler.ready and sampler.degraded
+
+    def test_the_split_always_sums_to_the_online_half_even_when_degraded(self):
+        for succ, fail in ((0, 5000), (5, 5000), (5000, 0), (5000, 7), (64, 64)):
+            sampler = self._sampler(0.5, success=succ, failure=fail)
+            if not sampler.ready:
+                continue
+            s, f = sampler.effective_split()
+            assert s + f == sampler.online_batch, (succ, fail, s, f)
+            assert s <= succ and f <= fail
+
+    def test_not_degraded_once_both_sides_can_cover_their_share(self):
+        sampler = self._sampler(0.3, success=1000, failure=1000)
+        assert not sampler.degraded
+        assert sampler.effective_split() == (sampler.success_batch, sampler.failure_batch)
+
+    def test_a_side_with_a_zero_batch_need_not_be_populated(self):
+        # Asking for successes only must not demand failure data that will
+        # never be sampled.
+        sampler = self._sampler(1.0, success=1000, failure=0)
+        assert sampler.ready
+
+    def test_describe_names_both_halves(self):
+        text = self._sampler(0.5).describe()
+        assert "online-success" in text and "online-failure" in text
+
+
+class TestOutcomeRoutingStore:
+    """Live insert-side routing: hold an episode until its outcome is known."""
+
+    @staticmethod
+    def _stores():
+        from sparr_phase2_residual.buffers import OutcomeRoutingStore
+        spec = ResidualObservationSpec(image_keys=("wrist_1",))
+        succ = make_data_store(spec, 500, image_size=8, seed=0)
+        fail = make_data_store(spec, 500, image_size=8, seed=1)
+        warnings = []
+        return (OutcomeRoutingStore(succ, fail, spec, max_pending=10,
+                                    on_warning=warnings.append),
+                succ, fail, warnings)
+
+    @staticmethod
+    def _episode(length, succeeded, rng=None):
+        rng = rng or np.random.default_rng(0)
+        spec = ResidualObservationSpec(image_keys=("wrist_1",))
+        def obs():
+            return {"state": rng.normal(size=(1, spec.state_dim())).astype(np.float32),
+                    "wrist_1": rng.integers(0, 255, (1, 8, 8, 3), dtype=np.uint8)}
+        return [{
+            "observations": obs(), "next_observations": obs(),
+            "actions": rng.uniform(-1, 1, 6).astype(np.float32),
+            "rewards": float(succeeded and i == length - 1),
+            "masks": float(i != length - 1),
+            "dones": i == length - 1,
+            "infos": {"succeed": bool(succeeded and i == length - 1)},
+        } for i in range(length)]
+
+    def test_a_successful_episode_goes_to_the_success_store(self):
+        router, succ, fail, _ = self._stores()
+        router.batch_insert(self._episode(4, True))
+        assert len(succ) > 0 and len(fail) == 0
+        assert router.routed_success == 1 and router.routed_failure == 0
+
+    def test_a_failed_episode_goes_to_the_failure_store(self):
+        router, succ, fail, _ = self._stores()
+        router.batch_insert(self._episode(4, False))
+        assert len(fail) > 0 and len(succ) == 0
+        assert router.routed_failure == 1
+
+    def test_nothing_is_inserted_until_the_terminal_transition_arrives(self):
+        # The whole reason routing works live: the outcome only exists on the
+        # last step, so a partial episode must be held, not routed early.
+        router, succ, fail, _ = self._stores()
+        episode = self._episode(4, True)
+        router.batch_insert(episode[:-1])
+        assert len(succ) == 0 and len(fail) == 0
+        router.batch_insert(episode[-1:])
+        assert len(succ) > 0
+
+    def test_an_episode_split_across_batches_is_reassembled(self):
+        router, succ, fail, _ = self._stores()
+        episode = self._episode(6, True)
+        router.batch_insert(episode[:2])
+        router.batch_insert(episode[2:4])
+        router.batch_insert(episode[4:])
+        assert router.routed_success == 1
+        assert len(fail) == 0
+
+    def test_consecutive_episodes_route_independently(self):
+        router, succ, fail, _ = self._stores()
+        rng = np.random.default_rng(1)
+        router.batch_insert(self._episode(3, True, rng) + self._episode(3, False, rng))
+        assert router.routed_success == 1 and router.routed_failure == 1
+
+    def test_an_unterminated_episode_is_dropped_not_merged_into_the_next(self):
+        # Merging would corrupt both episodes; dropping matches what
+        # split_episodes and the HDF5 recovery tool do with a boundary-less tail.
+        router, succ, fail, warnings = self._stores()
+        orphan = [t for t in self._episode(12, True)][:-1]   # no dones, > max_pending
+        router.batch_insert(orphan)
+        assert router.dropped_fragments == 1
+        assert warnings and "no terminal step" in warnings[0]
+        assert len(succ) == 0 and len(fail) == 0
+
+    def test_a_self_contradicting_terminal_routes_to_failure(self):
+        # rewards says success, infos.succeed says failure. Guessing upward
+        # would put a mislabelled positive in the buffer the critic draws
+        # positives from, which is the more damaging error.
+        router, succ, fail, warnings = self._stores()
+        ep = self._episode(3, True)
+        ep[-1]["infos"] = {"succeed": False}
+        router.batch_insert(ep)
+        assert router.routed_failure == 1
+        assert len(succ) == 0
+        assert warnings
+
+    def test_len_reports_the_sum_of_both_stores(self):
+        router, succ, fail, _ = self._stores()
+        rng = np.random.default_rng(2)
+        router.batch_insert(self._episode(3, True, rng))
+        router.batch_insert(self._episode(3, False, rng))
+        assert len(router) == len(succ) + len(fail)

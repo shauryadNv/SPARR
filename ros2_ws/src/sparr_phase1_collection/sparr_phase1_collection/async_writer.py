@@ -145,6 +145,14 @@ class AsyncHDF5SessionWriter:
     def append_action(self, record: Mapping[str, Any]) -> None:
         self._put(_Command("action", record), block=False)
 
+    def append_reset_step(
+        self, observation: Mapping[str, Any], command: Mapping[str, Any]
+    ) -> None:
+        self._put(
+            _Command("reset", {"observation": observation, "command": command}),
+            block=False,
+        )
+
     def finish_trial(self, **outcome: Any) -> None:
         reply = _Reply()
         self._put(_Command("finish", outcome, reply), block=True)
@@ -226,6 +234,11 @@ class AsyncHDF5SessionWriter:
             return None
         if command.kind == "action":
             self._require_trial().append_action(payload)
+            return None
+        if command.kind == "reset":
+            self._require_trial().append_reset_step(
+                payload["observation"], payload["command"]
+            )
             return None
         if command.kind == "finish":
             self._require_trial().finish(**payload)

@@ -48,6 +48,21 @@ Phase 1 session -- every process in one container, one terminal each.
                                 unless given). Run once per enabled camera.
   session.sh collect [mode]     TERMINAL 3: preflight + collector
                                 mode = shadow (default) | live
+  session.sh replay [src ...] [--repeats N] [--max-trials N] [--mode absolute|relative]
+                    [--reset retract|reverse]
+                                TERMINAL 3, instead of 'collect': replay
+                                recorded successful trials (or augmented demo
+                                .pkl files) open loop, N times
+                                each, then drive it with 'run --yes'. Settings
+                                in replay_live.yaml; recordings go to data/replay.
+                                --reset reverse: return by retracing each
+                                replay's path backwards instead of retracting
+  session.sh freemotion [--cycles N] [--yes] [--shadow]
+                                TERMINAL 2, instead of cameras and 'collect':
+                                random free-space motion from the current pose,
+                                for dynamics models (no cameras, no policy).
+                                Settings in free_motion_live.yaml; recordings
+                                go to data/free_motion
   session.sh shell              extra terminal inside the container
 
   session.sh teach              teach the reset pose (do this once)
@@ -75,6 +90,8 @@ Phase 1 session -- every process in one container, one terminal each.
 Environment overrides:
   SPARR_IMAGE_TAG   (default ${IMAGE_TAG})
   SPARR_CONFIG      (default ${CONFIG})
+  SPARR_REPLAY_CONFIG (default ${REPO}/replay_live.yaml)
+  SPARR_FREE_MOTION_CONFIG (default ${REPO}/free_motion_live.yaml)
   SPARR_ROS_DOMAIN_ID (default ${ROS_DOMAIN_ID_VALUE})
   SPARR_ROBOT_SN    (default: robot.serial from the config; now ${ROBOT_SN})
 EOF
@@ -220,6 +237,84 @@ cmd_collect() {
     -p use_sim_time:=false
 }
 
+cmd_replay() {
+  require_running
+  local repeats=0 mode="" max_trials="" reset="" sources=()
+  while (( $# )); do
+    case $1 in
+      --repeats) [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || fail "--repeats needs a positive integer"
+                 repeats=$2; shift 2 ;;
+      --max-trials) [[ ${2:-} =~ ^[0-9]+$ ]] || fail "--max-trials needs a number (0 = all)"
+                 max_trials=$2; shift 2 ;;
+      --mode)    [[ ${2:-} == absolute || ${2:-} == relative ]] ||
+                   fail "--mode must be 'absolute' or 'relative'"
+                 mode=$2; shift 2 ;;
+      --reset)   [[ ${2:-} == retract || ${2:-} == reverse ]] ||
+                   fail "--reset must be 'retract' or 'reverse'"
+                 reset=$2; shift 2 ;;
+      -*)        fail "unknown replay option: $1" ;;
+      *)         [[ -e $1 ]] || fail "no such recording or directory: $1"
+                 sources+=("$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"); shift ;;
+    esac
+  done
+  local replay_config=${SPARR_REPLAY_CONFIG:-${REPO}/replay_live.yaml}
+  [[ -f ${replay_config} ]] || fail "replay config not found: ${replay_config}"
+  if [[ ${SPARR_ALLOW_LIVE:-} != "${ROBOT_SN}" ]]; then
+    fail "replay drives the robot and needs an explicit opt-in: SPARR_ALLOW_LIVE=${ROBOT_SN} ${0##*/} replay ..."
+  fi
+  # Only non-empty overrides: an empty ROS parameter value does not parse as a string.
+  local overrides=()
+  (( ${#sources[@]} )) && overrides+=(-p "replay_sources:=$(IFS=,; echo "${sources[*]}")")
+  (( repeats > 0 )) && overrides+=(-p "replay_repeats:=${repeats}")
+  [[ -n ${mode} ]] && overrides+=(-p "replay_mode:=${mode}")
+  [[ -n ${max_trials} ]] && overrides+=(-p "replay_max_trials:=${max_trials}")
+  [[ -n ${reset} ]] && overrides+=(-p "replay_reset:=${reset}")
+  echo "Preflight (live)..."
+  in_container ros2 run sparr_phase1_collection sparr_phase1_preflight \
+    --config "${CONFIG}" --mode live --wait-for-ros ||
+    fail "preflight failed -- fix the reported problems before replaying"
+  echo
+  echo "Replay starting.  Drive it from another terminal: ${0##*/} run --yes"
+  echo "  recordings: ${REPO}/data/replay"
+  in_container python3 -m sparr_phase1_collection.demo_replay_node --ros-args \
+    -p "config_path:=${CONFIG}" \
+    -p "execution_mode_override:=live" \
+    -p "repository_root:=${REPO}" \
+    -p "output_directory_override:=${REPO}/data/replay" \
+    -p "replay_config_path:=${replay_config}" \
+    "${overrides[@]}" \
+    -p use_sim_time:=false
+}
+
+cmd_freemotion() {
+  require_running
+  local mode=live yes=false cycles=0
+  while (( $# )); do
+    case $1 in
+      --cycles) [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || fail "--cycles needs a positive integer"
+                cycles=$2; shift 2 ;;
+      --yes)    yes=true; shift ;;
+      --shadow) mode=shadow; shift ;;
+      *)        fail "unknown freemotion option: $1" ;;
+    esac
+  done
+  local free_config=${SPARR_FREE_MOTION_CONFIG:-${REPO}/free_motion_live.yaml}
+  [[ -f ${free_config} ]] || fail "free-motion config not found: ${free_config}"
+  if [[ ${mode} == live && ${SPARR_ALLOW_LIVE:-} != "${ROBOT_SN}" ]]; then
+    fail "free motion drives the robot and needs an explicit opt-in: SPARR_ALLOW_LIVE=${ROBOT_SN} ${0##*/} freemotion"
+  fi
+  echo "Free motion (${mode}).  Ctrl-C stops the arm where it is and closes the recording."
+  # `python3 -m`, not `ros2 run`, so the node comes from the live source tree.
+  in_container python3 -m sparr_phase1_collection.free_motion_node --ros-args \
+    -p "config_path:=${CONFIG}" \
+    -p "free_motion_config_path:=${free_config}" \
+    -p "repository_root:=${REPO}" \
+    -p "execution_mode:=${mode}" \
+    -p "assume_yes:=${yes}" \
+    -p "cycles:=${cycles}" \
+    -p use_sim_time:=false
+}
+
 # Direct camera viewer in its own container (needs X); a RealSense device can be opened only once.
 cmd_view() {
   local display=${DISPLAY:-:0}
@@ -326,6 +421,8 @@ case ${1:-} in
   discard) service_call discard_trial ;;
   abort)   service_call abort_session ;;
   run)     shift; cmd_run "$@" ;;
+  replay)  shift; cmd_replay "$@" ;;
+  freemotion) shift; cmd_freemotion "$@" ;;
   view)    shift; cmd_view "$@" ;;
   watch)   shift; cmd_watch "$@" ;;
   check)   shift; cmd_check "${1:-}" ;;

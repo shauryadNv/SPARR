@@ -337,3 +337,38 @@ def test_files_without_the_optional_keypoint_distance_still_validate(tmp_path: P
 
     report = validate_file(path)
     assert report.is_valid, [str(issue) for issue in report.errors]
+
+
+def test_reset_rows_are_stored_apart_from_the_rollout_and_validate(tmp_path: Path):
+    path = tmp_path / "reset_session.h5"
+    writer = _session_writer(path)
+    trial = writer.start_trial(attempt_index=0)
+    target = np.asarray([0.5, 0.1, 0.3, 0.0, 0.0, 0.0, 1.0])
+    for step in range(3):
+        trial.append_reset_step(
+            make_observation(step),
+            {"phase": "reverse", "path_step": float(step),
+             "flange_target_world_xyzw": target, "published": True},
+        )
+    trial.append_observation(make_observation(0))
+    trial.append_action(make_action(0))
+    trial.append_observation(make_observation(1))
+    trial.finish(accepted=False, operator_label="confirmed_failure",
+                 auto_outcome="failure", termination_reason="timeout")
+    writer.close(clean=True)
+
+    report = validate_file(path)
+    assert report.is_valid, [str(issue) for issue in report.errors]
+    with h5py.File(path, "r") as f:
+        t = f["trials/trial_000000"]
+        assert int(t.attrs["reset_step_count"]) == 3
+        assert t["reset/observations/camera/wrist_1/rgb"].shape == (3, *IMAGE_SHAPE)
+        assert t["observations/camera/wrist_1/rgb"].shape[0] == 2  # rollout untouched
+        assert np.allclose(t["reset/command/path_step"][:], [0, 1, 2])
+        assert np.allclose(t["reset/command/flange_target_world_xyzw"][2], target)
+        assert _text(t["reset/command/phase"][0]) == "reverse"
+
+        # A reset dataset of the wrong length is reported.
+    with h5py.File(path, "a") as f:
+        f["trials/trial_000000"].attrs["reset_step_count"] = 4
+    assert any(i.code == "reset_length" for i in validate_file(path).errors)

@@ -281,8 +281,10 @@ def test_evaluation_forces_a_fixed_deterministic_checkpoint(tmp_path):
         "retry": {"enabled": True},
         "runtime": {"mode": "shadow", "learner_host": "localhost",
                     "wait_for_learner": True, "params_poll_ticks": 5},
-    }})
+    }, "interventions": {"enabled": True, "detector": "stall"}})
     config, sidecar = evaluation_config(base, _params(tmp_path))
+    # An intervention finishing an insertion would count as the policy's success.
+    assert not config.interventions.enabled
 
     assert sidecar is None
     runtime = config.runtime
@@ -324,3 +326,56 @@ def test_evaluation_takes_layout_and_scale_from_the_run(tmp_path):
 def test_evaluation_refuses_a_missing_params_file(tmp_path):
     with pytest.raises(Phase2ConfigError, match="no actor params"):
         evaluation_config(Phase2Config(), tmp_path / "absent.pkl")
+
+
+class TestCurriculumConfig:
+    def test_curriculum_defaults_to_off(self) -> None:
+        config = Phase2Config.from_mapping({"residual": {}})
+        assert config.curriculum.enabled is False
+        assert config.curriculum.levels == 1
+        assert config.curriculum.ramps() == ()
+
+    def test_params_become_ramps_in_sorted_order(self) -> None:
+        config = Phase2Config.from_mapping(
+            {
+                "residual": {
+                    "curriculum": {
+                        "enabled": True,
+                        "levels": 3,
+                        "params": {
+                            "start_xy_half_range_m": [0.005, 0.015],
+                            "socket_obs_xy_half_range_m": [0.001, 0.003],
+                        },
+                    }
+                }
+            }
+        )
+        assert [r.name for r in config.curriculum.ramps()] == [
+            "socket_obs_xy_half_range_m",
+            "start_xy_half_range_m",
+        ]
+
+    def test_an_enabled_curriculum_needs_params(self) -> None:
+        with pytest.raises(Phase2ConfigError):
+            Phase2Config.from_mapping(
+                {"residual": {"curriculum": {"enabled": True}}}
+            )
+
+    def test_an_unknown_curriculum_key_is_rejected(self) -> None:
+        with pytest.raises(Phase2ConfigError):
+            Phase2Config.from_mapping(
+                {"residual": {"curriculum": {"n_levels": 5}}}
+            )
+
+    @pytest.mark.parametrize(
+        "curriculum",
+        [
+            {"levels": 0},
+            {"success_rate_threshold": 1.5},
+            {"window": 0},
+            {"params": {"start_xy_half_range_m": [0.005]}},
+        ],
+    )
+    def test_out_of_range_curriculum_values_are_rejected(self, curriculum) -> None:
+        with pytest.raises(Phase2ConfigError):
+            Phase2Config.from_mapping({"residual": {"curriculum": curriculum}})

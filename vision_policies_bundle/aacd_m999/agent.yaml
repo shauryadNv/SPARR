@@ -1,0 +1,136 @@
+seed: 42
+device: cuda:0
+num_steps_per_env: 64
+init_at_random_ep_len: true
+max_iterations: 1000
+empirical_normalization: {}
+obs_groups:
+  actor:
+  - policy
+  - wrist_1
+  - wrist_2
+  critic:
+  - critic
+clip_actions: 1.0
+check_for_nan: true
+save_interval: 100
+experiment_name: cfs_recipe_aacd_fee68c638a_g8e512_i1000
+run_name: a1
+logger: tensorboard
+neptune_project: isaaclab
+wandb_project: isaaclab
+resume: false
+load_run: .*
+load_checkpoint: model_.*.pt
+class_name: OnPolicyRunner
+actor:
+  class_name: isaaclab_training.rl.recurrent_cnn_model:RecurrentCNNModel
+  hidden_dims:
+  - 256
+  - 128
+  - 64
+  activation: elu
+  obs_normalization: true
+  distribution_cfg:
+    class_name: HeteroscedasticGaussianDistribution
+    init_std: 1.0
+    std_type: log
+  rnn_type: lstm
+  rnn_hidden_dim: 256
+  rnn_num_layers: 2
+  cnn_cfg:
+    output_channels:
+    - 32
+    - 32
+    - 64
+    kernel_size:
+    - 8
+    - 4
+    - 3
+    stride:
+    - 2
+    - 1
+    - 1
+    dilation: 1
+    padding: none
+    norm: none
+    activation: elu
+    max_pool: false
+    global_pool: none
+    flatten: true
+  image_encoder: cnn_spatial_softmax
+  fusion_cfg: null
+  rnn_layer_norm: false
+  rnn_concat_input: false
+  resnet_layers: 3
+  resnet_pretrained: true
+  resnet_feature_channels: 64
+  shared_encoder: true
+  image_latent_dim: null
+  aux_dim: null
+  aux_hidden_dims:
+  - 256
+critic:
+  class_name: RNNModel
+  hidden_dims:
+  - 256
+  - 128
+  - 64
+  activation: elu
+  obs_normalization: true
+  distribution_cfg: null
+  rnn_type: lstm
+  rnn_hidden_dim: 256
+  rnn_num_layers: 2
+algorithm:
+  class_name: isaaclab_training.rl.aacd:AACD
+  num_learning_epochs: 4
+  num_mini_batches: 8
+  learning_rate: 0.0001
+  schedule: adaptive
+  gamma: 0.99
+  lam: 0.95
+  entropy_coef: 0.0
+  desired_kl: 0.008
+  max_grad_norm: 1.0
+  optimizer: adam
+  value_loss_coef: 2.0
+  use_clipped_value_loss: true
+  clip_param: 0.2
+  normalize_advantage_per_mini_batch: false
+  share_cnn_encoders: false
+  rnd_cfg: null
+  symmetry_cfg: null
+  critic_checkpoint: /osmo/data/input/1/custom_9e507_m550.pt
+  freeze_critic: false
+  image_augmentation:
+    enabled: true
+    brightness: !!python/tuple
+    - 0.85
+    - 1.5
+    contrast: !!python/tuple
+    - 0.5
+    - 1.5
+    saturation: !!python/tuple
+    - 0.5
+    - 1.5
+    hue: 0.5
+    channel_gain: !!python/tuple
+    - 1.0
+    - 1.0
+    noise_std: !!python/tuple
+    - 0.0
+    - 0.0
+    blur_prob: 0.0
+    motion_blur_prob: 0.1
+    motion_blur_kernels: !!python/tuple
+    - 3
+    - 5
+    - 7
+    motion_blur_alpha: 0.7
+    affine_scale: 0.0
+    affine_shift: 0.0
+    delay_prob: 0.0
+    background_prob: 0.5
+    background_images: /osmo/data/input/1/coco500_96.npz
+policy: {}

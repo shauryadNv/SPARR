@@ -317,6 +317,11 @@ def build_phase1_policy_spec(
 ) -> Phase1PolicySpec:
     """Validate configs and extract the exact 18-D/6-D Phase 1 contract."""
 
+    from .vision_policy import build_vision_policy_spec, is_vision_policy_config
+
+    if is_vision_policy_config(agent_config):
+        return build_vision_policy_spec(agent_config, env_config)
+
     observation_order = _observation_order(env_config)
     if observation_order not in SUPPORTED_OBSERVATION_ORDERS:
         raise CheckpointConfigError(

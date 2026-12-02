@@ -1,0 +1,113 @@
+# SPARR Phase 2 (residual policy) configuration, layered on phase1_live.yaml.
+# Set up for training; `session.sh eval` overrides the runtime section itself.
+
+residual:
+  # Cameras the residual observes.
+  image_keys: [wrist_1, wrist_2]
+
+  # State terms the residual observes, concatenated in this order. Changing
+  # image_keys or state_terms requires re-exporting demos and a new run.
+  state_terms:
+    flange_pose: true    #  7  position + quaternion (xyzw), world frame
+    wrench: true         #  6  external force/torque at the TCP
+    base_mean: true      #  6  the base policy's raw pre-clip mean
+    socket_pose: false   #  7  ablation only
+    #                      19  total with the defaults above
+
+  # Once the windowed success rate reaches the threshold, replay a failed
+  # attempt under identical conditions until it succeeds, then promote it.
+  retry:
+    enabled: true
+    success_rate_threshold: 0.7   # windowed rate at which replaying begins
+    window: 20                    # attempts in the window; replays excluded
+    max_repeats: 5                # replays of one attempt before moving on
+    promote_on_success: true      # promote the success that ends a replay
+
+  # Optional: raise randomization in steps as the policy earns it. A level is a
+  # point on every ramp at once, evenly spaced from start to end; it advances
+  # when the success rate over `window` attempts reaches the threshold, then
+  # the window restarts. Difficulty never goes down. The ranges replace the
+  # matching randomization ranges in phase1_live.yaml while it runs.
+  curriculum:
+    enabled: false
+    levels: 5
+    success_rate_threshold: 0.8
+    window: 20
+    params:                              # [start, end] half-ranges, metres
+      start_xy_half_range_m: [0.006, 0.01]
+      socket_obs_xy_half_range_m: [0.001, 0.002]
+
+  # Optional: expand the successful episodes (demonstrations and live
+  # successes) while the learner trains. Each augmented step keeps the action
+  # that was commanded: new base mean + new residual == old composed action
+  # (the residual is not clipped). Augmented data fills a third buffer that
+  # supplies batch_fraction of every batch, taken out of the demo share, and is
+  # saved to <run>/augmented/*.pkl marked data_source: augmented.
+  # The same settings drive the offline form: `session.sh augment`.
+  augmentation:
+    offset:              # base mean += d, residual -= d, |d| <= max_offset
+      enabled: false
+      max_offset: 0.1    # normalized units; one value or six
+      per_step: true     # false: one offset per episode
+      samples_per_source: 4
+      unit: episode      # or transition
+    socket_noise:        # re-run the base policy with a noisier socket pose
+      enabled: false
+      xy_half_range_m: [0.003, 0.003]
+      z_half_range_m: 0.0
+      yaw_half_range_rad: 0.0
+      mode: add          # add to the collected noise, or replace it
+      samples_per_source: 4
+      unit: episode
+    batch_fraction: 0.25
+    buffer_capacity: 100000
+    max_transitions: 0   # stop generating after this many; 0 never stops
+    save: true
+
+  runtime:
+    # active: add the residual to the base action. shadow: record it only.
+    mode: active
+
+    # Scale applied to the residual before it is added to the base mean.
+    action_scale: 0.5
+
+    # false: sample the residual (training). true: use its mean.
+    deterministic: false
+    seed: 0
+
+    # Optional exported actor params to start from; unset trains from scratch.
+    params_path:
+    # Re-read params_path every N control ticks; 0 disables.
+    params_poll_ticks: 0
+
+    # Learner connection (ZeroMQ).
+    learner_host: localhost
+    learner_port: 5588
+    learner_broadcast_port: 5589
+    # Required when training from scratch, so an untrained residual is never
+    # commanded without a learner connected.
+    wait_for_learner: true
+    learner_timeout_ms: 3000
+    actor_queue_capacity: 50000
+
+    # Abort a trial after this many consecutive residual inference failures.
+    max_consecutive_failures: 30
+
+    # Promote successful episodes no longer than the median demonstration
+    # length. Seed lengths are printed by `session.sh demos`.
+    promote_episodes: true
+    promotion_seed_lengths:
+      [42, 42, 43, 44, 44, 45, 45, 46, 47, 48, 48, 48, 48, 49, 49, 49, 49, 49, 49, 50, 50, 50, 50, 51, 51, 51, 51, 51, 51, 51, 52, 52, 53, 53, 53, 54, 54, 54, 54, 55, 58, 63, 73, 75]
+
+# Optional: fine-tune the base policy itself with RL instead of training a
+# residual (no residual anywhere; Phase 1 is unchanged). The actor is the base
+# policy from phase1_live.yaml, state only, initialised from its checkpoint;
+# the robot runs the updated weights. The critic is the residual's: the
+# cameras in residual.image_keys and the residual.state_terms vector.
+# Re-run `session.sh demos` after enabling it. residual.runtime still supplies
+# the learner connection, promotion and params_path; augmentation does not apply.
+base_finetune:
+  enabled: false
+  actor_learning_rate: 1.0e-4
+  critic_learning_rate: 3.0e-4
+  critic_warmup_steps: 5000     # critic-only steps before the actor moves

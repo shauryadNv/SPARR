@@ -1,0 +1,51 @@
+# SPARR demo replay: re-run recorded successful trials on the robot, open loop,
+# to see how reproducible the collected data is. Not part of collection or
+# training; replays are recorded but never training-eligible.
+#   docker/phase1/session.sh replay [recordings...] [--repeats N] [--mode M]
+#                                   [--max-trials K] [--reset retract|reverse]
+# Robot, cameras, success check and reset come from phase1_live.yaml.
+
+replay:
+  # .h5 recordings or directories of them (Phase 1, Phase 2 sessions, or eval
+  # runs), or augmented demo .pkl files. Sources passed to `session.sh replay`
+  # replace this list.
+  sources: [data/phase1]
+
+  # Where the original recordings of augmented demo files (.pkl sources from
+  # `session.sh augment`) are looked up, by trial_uuid.
+  originals: [data/phase1]
+
+  # How many times each selected trial is replayed.
+  repeats: 3
+
+  # absolute: command the recorded flange targets verbatim.
+  # relative: apply the recorded normalized actions to the current pose.
+  mode: absolute
+
+  # grouped: all repeats of a trial back to back. interleaved: one pass over
+  # every trial, then the next pass.
+  order: grouped
+
+  # Replay only trials that were accepted as successes.
+  successful_only: true
+
+  # At most this many trials (in file order); 0 replays every one.
+  max_trials: 0
+
+  # Abort a replay whose target is further than this from the flange.
+  max_target_distance_m: 0.01
+
+  # How the arm gets back before the next replay.
+  #   retract: the Phase 1 retraction (level onto the socket axis, lift clear),
+  #            then the move to the next start pose.
+  #   reverse: retrace the flange poses measured during the previous replay,
+  #            last to first (steps where the arm stood still are skipped),
+  #            then the move to the next start pose. Falls back to retract for
+  #            the first replay, after a restart, or if the arm has moved.
+  reset: retract
+  # reverse: seconds per recorded step = control period x this (>= 1).
+  reverse_time_scale: 1.0
+  # reverse: retract instead if the flange is further than this from where
+  # the previous replay ended.
+  reverse_max_start_distance_m: 0.005
+  # (max_target_distance_m above also stops a reverse that falls behind.)

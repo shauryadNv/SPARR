@@ -114,3 +114,19 @@ def test_levelling_the_tool_pivots_about_the_plug_tip_not_the_flange():
     assert np.linalg.norm(naive_tip - tip_before) > 0.010, (
         "pivoting about the flange would drag the plug >10 mm sideways"
     )
+
+
+def test_a_pose_sequence_plays_its_poses_in_order_and_interpolates():
+    from sparr_phase1_collection.motion import PoseSequenceTrajectory
+
+    identity = np.array([0.0, 0.0, 0.0, 1.0])
+    poses = tuple(Pose(np.array([float(i), 0.0, 0.0]), identity) for i in range(4))
+    trajectory = PoseSequenceTrajectory(poses, start_time_ns=1000, step_ns=10)
+
+    assert trajectory.start is poses[0] and trajectory.goal is poses[-1]
+    assert trajectory.duration_ns == 30
+    assert np.allclose(trajectory.sample(0).position, [0.0, 0.0, 0.0])
+    assert np.allclose(trajectory.sample(1015).position, [1.5, 0.0, 0.0])
+    assert np.allclose(trajectory.sample(1020).position, [2.0, 0.0, 0.0])
+    assert np.allclose(trajectory.sample(5000).position, [3.0, 0.0, 0.0])
+    assert not trajectory.complete(1029) and trajectory.complete(1030)

@@ -98,15 +98,18 @@ class RetryPolicy:
     def replaying(self) -> bool:
         return self._repeats_used > 0
 
-    def consider(self, *, succeeded: bool) -> RetryDecision:
+    def consider(self, *, succeeded: bool, counted: bool = True) -> RetryDecision:
         """Judge one completed attempt and advance the policy's state.
 
-        Call exactly once per attempt, including replays.
+        Call exactly once per attempt, including replays. ``counted`` False
+        keeps an attempt out of the success window while it may still be
+        replayed: one drawn on purpose from where the policy fails (the
+        failure curriculum) says nothing about its nominal success rate.
         """
         replaying = self.replaying
         # Replays are excluded from the window, or they would close the gate
         # that opened them.
-        if not replaying:
+        if not replaying and counted:
             self._outcomes.append(bool(succeeded))
         rate = self.success_rate
         used = self._repeats_used

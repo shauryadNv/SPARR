@@ -197,3 +197,7 @@ def flange_to_tcp_pose(flange_pose_world: Pose, flange_to_tcp: Pose) -> Pose:
     return compose_poses(flange_pose_world, flange_to_tcp)
 
 
+def tcp_to_flange_pose(tcp_pose_world: Pose, flange_to_tcp: Pose) -> Pose:
+    """Recover a flange pose from a TCP pose and rigid flange-to-TCP offset."""
+
+    return compose_poses(tcp_pose_world, invert_pose(flange_to_tcp))

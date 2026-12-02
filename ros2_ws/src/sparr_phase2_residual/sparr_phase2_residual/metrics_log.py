@@ -8,9 +8,11 @@
 Three groups of scalars:
 
 ``train/*``     every metric ``train_step`` returns.
-``buffer/*``    online and demo buffer sizes, promotion count and median.
+``buffer/*``    online, demo and augmented buffer sizes, promotion count and
+                median, augmented transitions generated.
 ``episode/*``   per-episode actor outcome and residual statistics, plus a
                 rolling success rate, logged against the learner step.
+``reward/*``    with reward shaping on: mean weighted penalty per term.
 
 A missing TensorBoard backend disables logging instead of failing.
 """
@@ -74,6 +76,11 @@ class MetricsLogger:
         for key, value in metrics.items():
             self._scalar(f"train/{key}", value, step)
 
+    def log_scalars(self, step: int, values: Mapping[str, Any]) -> None:
+        """Scalars logged under their own tags (e.g. ``reward/<term>``)."""
+        for tag, value in values.items():
+            self._scalar(tag, value, step)
+
     def log_buffers(
         self,
         step: int,
@@ -82,12 +89,18 @@ class MetricsLogger:
         demo: Optional[int] = None,
         promoted: Optional[int] = None,
         promotion_median: Optional[float] = None,
+        augmented: Optional[int] = None,
+        augmented_generated: Optional[int] = None,
+        augmented_rejected: Optional[int] = None,
     ) -> None:
         for tag, value in (
             ("buffer/online_size", online),
             ("buffer/demo_size", demo),
             ("buffer/promoted_total", promoted),
             ("buffer/promotion_median", promotion_median),
+            ("buffer/augmented_size", augmented),
+            ("buffer/augmented_generated_total", augmented_generated),
+            ("buffer/augmented_sources_rejected", augmented_rejected),
         ):
             if value is not None:
                 self._scalar(tag, value, step)
@@ -103,6 +116,13 @@ class MetricsLogger:
         self._scalar("episode/succeeded", int(succeeded), step)
         self._scalar("episode/length", payload.get("length", 0), step)
         self._scalar("episode/promoted", int(bool(payload.get("promoted", False))), step)
+        if "interventions" in payload:
+            self._scalar("episode/interventions", payload["interventions"], step)
+            # A success the recovery finished is not the policy's.
+            assisted = bool(payload.get("intervention_assisted", False))
+            self._scalar("episode/intervention_assisted", int(assisted), step)
+            self._scalar("episode/succeeded_unassisted",
+                         int(succeeded and not payload["interventions"]), step)
         residual_ok = payload.get("residual_ok_fraction")
         if residual_ok is not None:
             self._scalar("episode/residual_ok_fraction", residual_ok, step)

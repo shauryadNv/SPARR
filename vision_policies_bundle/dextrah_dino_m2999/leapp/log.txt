@@ -1,0 +1,791 @@
+[INFO]: Node context initialized: DisplayPortWristCamera
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method float but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method view but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method scaled_dot_product_attention but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method float but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method gelu but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[INFO]: Adding 2 state outputs: ['actor_state_0', 'actor_state_1']
+[DEBUG]: Rewrote 3 tensor-method call_function node(s) to call_method: ['float', 'view', 'float']
+[DEBUG]: Made 1 non-contiguous tensor constant(s) contiguous
+[DEBUG]: Compiled graph module for DisplayPortWristCamera:
+graph():
+    %eef_pos : [num_users=1] = placeholder[target=eef_pos]
+    %eef_rot_6d : [num_users=1] = placeholder[target=eef_rot_6d]
+    %cat : [num_users=1] = call_function[target=torch.cat](args = ([%eef_pos, %eef_rot_6d],), kwargs = {dim: -1})
+    %wrist_1 : [num_users=1] = placeholder[target=wrist_1]
+    %wrist_2 : [num_users=1] = placeholder[target=wrist_2]
+    %actor_state_0 : [num_users=1] = placeholder[target=actor_state_0]
+    %actor_state_1 : [num_users=1] = placeholder[target=actor_state_1]
+    %cat_1 : [num_users=1] = call_function[target=torch.cat](args = ([%cat],), kwargs = {dim: -1})
+    %_tensor_constant0 : [num_users=1] = get_attr[target=_tensor_constant0]
+    %sub : [num_users=1] = call_function[target=torch.sub](args = (%cat_1, %_tensor_constant0), kwargs = {})
+    %_tensor_constant1 : [num_users=1] = get_attr[target=_tensor_constant1]
+    %div : [num_users=1] = call_function[target=torch.div](args = (%sub, %_tensor_constant1), kwargs = {})
+    %reshape : [num_users=1] = call_function[target=torch.reshape](args = (%wrist_1, (-1, 3, 128, 128)), kwargs = {})
+    %reshape_1 : [num_users=1] = call_function[target=torch.reshape](args = (%wrist_2, (-1, 3, 128, 128)), kwargs = {})
+    %cat_2 : [num_users=1] = call_function[target=torch.cat](args = ([%reshape, %reshape_1],), kwargs = {dim: 0})
+    %float_1 : [num_users=1] = call_method[target=float](args = (%cat_2,), kwargs = {})
+    %div_1 : [num_users=1] = call_function[target=torch.div](args = (%float_1, 255.0), kwargs = {})
+    %_tensor_constant2 : [num_users=1] = get_attr[target=_tensor_constant2]
+    %sub_1 : [num_users=1] = call_function[target=torch.sub](args = (%div_1, %_tensor_constant2), kwargs = {})
+    %_tensor_constant3 : [num_users=1] = get_attr[target=_tensor_constant3]
+    %div_2 : [num_users=1] = call_function[target=torch.div](args = (%sub_1, %_tensor_constant3), kwargs = {})
+    %interpolate : [num_users=1] = call_function[target=torch.nn.functional.interpolate](args = (%div_2,), kwargs = {size: (126, 126), scale_factor: None, mode: bilinear, align_corners: False, recompute_scale_factor: None, antialias: False})
+    %_tensor_constant4 : [num_users=1] = get_attr[target=_tensor_constant4]
+    %_tensor_constant5 : [num_users=1] = get_attr[target=_tensor_constant5]
+    %conv2d : [num_users=1] = call_function[target=torch.conv2d](args = (%interpolate, %_tensor_constant4, %_tensor_constant5, (14, 14), (0, 0), (1, 1), 1), kwargs = {})
+    %permute : [num_users=1] = call_function[target=torch.permute](args = (%conv2d, (0, 2, 3, 1)), kwargs = {})
+    %view : [num_users=1] = call_method[target=view](args = (%permute, 2, -1, 384), kwargs = {})
+    %_tensor_constant6 : [num_users=1] = get_attr[target=_tensor_constant6]
+    %cat_3 : [num_users=1] = call_function[target=torch.cat](args = ([%_tensor_constant6, %view],), kwargs = {dim: 1})
+    %_tensor_constant7 : [num_users=1] = get_attr[target=_tensor_constant7]
+    %add : [num_users=1] = call_function[target=torch.add](args = (%cat_3, %_tensor_constant7), kwargs = {})
+    %dropout : [num_users=2] = call_function[target=torch.nn.functional.dropout](args = (%add,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant8 : [num_users=1] = get_attr[target=_tensor_constant8]
+    %_tensor_constant9 : [num_users=1] = get_attr[target=_tensor_constant9]
+    %layer_norm : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%dropout, (384,)), kwargs = {weight: %_tensor_constant8, bias: %_tensor_constant9, eps: 1e-06})
+    %_tensor_constant10 : [num_users=1] = get_attr[target=_tensor_constant10]
+    %_tensor_constant11 : [num_users=1] = get_attr[target=_tensor_constant11]
+    %linear : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm, %_tensor_constant10, %_tensor_constant11), kwargs = {})
+    %reshape_2 : [num_users=1] = call_function[target=torch.reshape](args = (%linear, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_1 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_2, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind : [num_users=3] = call_function[target=torch.unbind](args = (%permute_1, 0), kwargs = {})
+    %getitem : [num_users=1] = call_function[target=operator.getitem](args = (%unbind, 0), kwargs = {})
+    %getitem_1 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind, 1), kwargs = {})
+    %getitem_2 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind, 2), kwargs = {})
+    %scaled_dot_product_attention : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem, %getitem_1, %getitem_2), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention, 1, 2), kwargs = {})
+    %reshape_3 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose, (2, 82, 384)), kwargs = {})
+    %_tensor_constant12 : [num_users=1] = get_attr[target=_tensor_constant12]
+    %_tensor_constant13 : [num_users=1] = get_attr[target=_tensor_constant13]
+    %linear_1 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_3, %_tensor_constant12, %_tensor_constant13), kwargs = {})
+    %dropout_1 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_1,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant14 : [num_users=1] = get_attr[target=_tensor_constant14]
+    %mul : [num_users=1] = call_function[target=torch.mul](args = (%dropout_1, %_tensor_constant14), kwargs = {})
+    %add_1 : [num_users=2] = call_function[target=torch.add](args = (%dropout, %mul), kwargs = {})
+    %_tensor_constant15 : [num_users=1] = get_attr[target=_tensor_constant15]
+    %_tensor_constant16 : [num_users=1] = get_attr[target=_tensor_constant16]
+    %layer_norm_1 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_1, (384,)), kwargs = {weight: %_tensor_constant15, bias: %_tensor_constant16, eps: 1e-06})
+    %_tensor_constant17 : [num_users=1] = get_attr[target=_tensor_constant17]
+    %_tensor_constant18 : [num_users=1] = get_attr[target=_tensor_constant18]
+    %linear_2 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_1, %_tensor_constant17, %_tensor_constant18), kwargs = {})
+    %gelu : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_2,), kwargs = {approximate: none})
+    %dropout_2 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant19 : [num_users=1] = get_attr[target=_tensor_constant19]
+    %_tensor_constant20 : [num_users=1] = get_attr[target=_tensor_constant20]
+    %linear_3 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_2, %_tensor_constant19, %_tensor_constant20), kwargs = {})
+    %dropout_3 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_3,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant21 : [num_users=1] = get_attr[target=_tensor_constant21]
+    %mul_1 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_3, %_tensor_constant21), kwargs = {})
+    %add_2 : [num_users=2] = call_function[target=torch.add](args = (%add_1, %mul_1), kwargs = {})
+    %_tensor_constant22 : [num_users=1] = get_attr[target=_tensor_constant22]
+    %_tensor_constant23 : [num_users=1] = get_attr[target=_tensor_constant23]
+    %layer_norm_2 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_2, (384,)), kwargs = {weight: %_tensor_constant22, bias: %_tensor_constant23, eps: 1e-06})
+    %_tensor_constant24 : [num_users=1] = get_attr[target=_tensor_constant24]
+    %_tensor_constant25 : [num_users=1] = get_attr[target=_tensor_constant25]
+    %linear_4 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_2, %_tensor_constant24, %_tensor_constant25), kwargs = {})
+    %reshape_4 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_4, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_2 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_4, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_1 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_2, 0), kwargs = {})
+    %getitem_3 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_1, 0), kwargs = {})
+    %getitem_4 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_1, 1), kwargs = {})
+    %getitem_5 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_1, 2), kwargs = {})
+    %scaled_dot_product_attention_1 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_3, %getitem_4, %getitem_5), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_1 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_1, 1, 2), kwargs = {})
+    %reshape_5 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_1, (2, 82, 384)), kwargs = {})
+    %_tensor_constant26 : [num_users=1] = get_attr[target=_tensor_constant26]
+    %_tensor_constant27 : [num_users=1] = get_attr[target=_tensor_constant27]
+    %linear_5 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_5, %_tensor_constant26, %_tensor_constant27), kwargs = {})
+    %dropout_4 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_5,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant28 : [num_users=1] = get_attr[target=_tensor_constant28]
+    %mul_2 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_4, %_tensor_constant28), kwargs = {})
+    %add_3 : [num_users=2] = call_function[target=torch.add](args = (%add_2, %mul_2), kwargs = {})
+    %_tensor_constant29 : [num_users=1] = get_attr[target=_tensor_constant29]
+    %_tensor_constant30 : [num_users=1] = get_attr[target=_tensor_constant30]
+    %layer_norm_3 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_3, (384,)), kwargs = {weight: %_tensor_constant29, bias: %_tensor_constant30, eps: 1e-06})
+    %_tensor_constant31 : [num_users=1] = get_attr[target=_tensor_constant31]
+    %_tensor_constant32 : [num_users=1] = get_attr[target=_tensor_constant32]
+    %linear_6 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_3, %_tensor_constant31, %_tensor_constant32), kwargs = {})
+    %gelu_1 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_6,), kwargs = {approximate: none})
+    %dropout_5 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_1,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant33 : [num_users=1] = get_attr[target=_tensor_constant33]
+    %_tensor_constant34 : [num_users=1] = get_attr[target=_tensor_constant34]
+    %linear_7 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_5, %_tensor_constant33, %_tensor_constant34), kwargs = {})
+    %dropout_6 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_7,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant35 : [num_users=1] = get_attr[target=_tensor_constant35]
+    %mul_3 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_6, %_tensor_constant35), kwargs = {})
+    %add_4 : [num_users=2] = call_function[target=torch.add](args = (%add_3, %mul_3), kwargs = {})
+    %_tensor_constant36 : [num_users=1] = get_attr[target=_tensor_constant36]
+    %_tensor_constant37 : [num_users=1] = get_attr[target=_tensor_constant37]
+    %layer_norm_4 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_4, (384,)), kwargs = {weight: %_tensor_constant36, bias: %_tensor_constant37, eps: 1e-06})
+    %_tensor_constant38 : [num_users=1] = get_attr[target=_tensor_constant38]
+    %_tensor_constant39 : [num_users=1] = get_attr[target=_tensor_constant39]
+    %linear_8 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_4, %_tensor_constant38, %_tensor_constant39), kwargs = {})
+    %reshape_6 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_8, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_3 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_6, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_2 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_3, 0), kwargs = {})
+    %getitem_6 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_2, 0), kwargs = {})
+    %getitem_7 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_2, 1), kwargs = {})
+    %getitem_8 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_2, 2), kwargs = {})
+    %scaled_dot_product_attention_2 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_6, %getitem_7, %getitem_8), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_2 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_2, 1, 2), kwargs = {})
+    %reshape_7 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_2, (2, 82, 384)), kwargs = {})
+    %_tensor_constant40 : [num_users=1] = get_attr[target=_tensor_constant40]
+    %_tensor_constant41 : [num_users=1] = get_attr[target=_tensor_constant41]
+    %linear_9 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_7, %_tensor_constant40, %_tensor_constant41), kwargs = {})
+    %dropout_7 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_9,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant42 : [num_users=1] = get_attr[target=_tensor_constant42]
+    %mul_4 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_7, %_tensor_constant42), kwargs = {})
+    %add_5 : [num_users=2] = call_function[target=torch.add](args = (%add_4, %mul_4), kwargs = {})
+    %_tensor_constant43 : [num_users=1] = get_attr[target=_tensor_constant43]
+    %_tensor_constant44 : [num_users=1] = get_attr[target=_tensor_constant44]
+    %layer_norm_5 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_5, (384,)), kwargs = {weight: %_tensor_constant43, bias: %_tensor_constant44, eps: 1e-06})
+    %_tensor_constant45 : [num_users=1] = get_attr[target=_tensor_constant45]
+    %_tensor_constant46 : [num_users=1] = get_attr[target=_tensor_constant46]
+    %linear_10 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_5, %_tensor_constant45, %_tensor_constant46), kwargs = {})
+    %gelu_2 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_10,), kwargs = {approximate: none})
+    %dropout_8 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_2,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant47 : [num_users=1] = get_attr[target=_tensor_constant47]
+    %_tensor_constant48 : [num_users=1] = get_attr[target=_tensor_constant48]
+    %linear_11 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_8, %_tensor_constant47, %_tensor_constant48), kwargs = {})
+    %dropout_9 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_11,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant49 : [num_users=1] = get_attr[target=_tensor_constant49]
+    %mul_5 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_9, %_tensor_constant49), kwargs = {})
+    %add_6 : [num_users=2] = call_function[target=torch.add](args = (%add_5, %mul_5), kwargs = {})
+    %_tensor_constant50 : [num_users=1] = get_attr[target=_tensor_constant50]
+    %_tensor_constant51 : [num_users=1] = get_attr[target=_tensor_constant51]
+    %layer_norm_6 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_6, (384,)), kwargs = {weight: %_tensor_constant50, bias: %_tensor_constant51, eps: 1e-06})
+    %_tensor_constant52 : [num_users=1] = get_attr[target=_tensor_constant52]
+    %_tensor_constant53 : [num_users=1] = get_attr[target=_tensor_constant53]
+    %linear_12 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_6, %_tensor_constant52, %_tensor_constant53), kwargs = {})
+    %reshape_8 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_12, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_4 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_8, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_3 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_4, 0), kwargs = {})
+    %getitem_9 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_3, 0), kwargs = {})
+    %getitem_10 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_3, 1), kwargs = {})
+    %getitem_11 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_3, 2), kwargs = {})
+    %scaled_dot_product_attention_3 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_9, %getitem_10, %getitem_11), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_3 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_3, 1, 2), kwargs = {})
+    %reshape_9 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_3, (2, 82, 384)), kwargs = {})
+    %_tensor_constant54 : [num_users=1] = get_attr[target=_tensor_constant54]
+    %_tensor_constant55 : [num_users=1] = get_attr[target=_tensor_constant55]
+    %linear_13 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_9, %_tensor_constant54, %_tensor_constant55), kwargs = {})
+    %dropout_10 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_13,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant56 : [num_users=1] = get_attr[target=_tensor_constant56]
+    %mul_6 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_10, %_tensor_constant56), kwargs = {})
+    %add_7 : [num_users=2] = call_function[target=torch.add](args = (%add_6, %mul_6), kwargs = {})
+    %_tensor_constant57 : [num_users=1] = get_attr[target=_tensor_constant57]
+    %_tensor_constant58 : [num_users=1] = get_attr[target=_tensor_constant58]
+    %layer_norm_7 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_7, (384,)), kwargs = {weight: %_tensor_constant57, bias: %_tensor_constant58, eps: 1e-06})
+    %_tensor_constant59 : [num_users=1] = get_attr[target=_tensor_constant59]
+    %_tensor_constant60 : [num_users=1] = get_attr[target=_tensor_constant60]
+    %linear_14 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_7, %_tensor_constant59, %_tensor_constant60), kwargs = {})
+    %gelu_3 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_14,), kwargs = {approximate: none})
+    %dropout_11 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_3,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant61 : [num_users=1] = get_attr[target=_tensor_constant61]
+    %_tensor_constant62 : [num_users=1] = get_attr[target=_tensor_constant62]
+    %linear_15 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_11, %_tensor_constant61, %_tensor_constant62), kwargs = {})
+    %dropout_12 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_15,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant63 : [num_users=1] = get_attr[target=_tensor_constant63]
+    %mul_7 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_12, %_tensor_constant63), kwargs = {})
+    %add_8 : [num_users=2] = call_function[target=torch.add](args = (%add_7, %mul_7), kwargs = {})
+    %_tensor_constant64 : [num_users=1] = get_attr[target=_tensor_constant64]
+    %_tensor_constant65 : [num_users=1] = get_attr[target=_tensor_constant65]
+    %layer_norm_8 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_8, (384,)), kwargs = {weight: %_tensor_constant64, bias: %_tensor_constant65, eps: 1e-06})
+    %_tensor_constant66 : [num_users=1] = get_attr[target=_tensor_constant66]
+    %_tensor_constant67 : [num_users=1] = get_attr[target=_tensor_constant67]
+    %linear_16 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_8, %_tensor_constant66, %_tensor_constant67), kwargs = {})
+    %reshape_10 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_16, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_5 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_10, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_4 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_5, 0), kwargs = {})
+    %getitem_12 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_4, 0), kwargs = {})
+    %getitem_13 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_4, 1), kwargs = {})
+    %getitem_14 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_4, 2), kwargs = {})
+    %scaled_dot_product_attention_4 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_12, %getitem_13, %getitem_14), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_4 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_4, 1, 2), kwargs = {})
+    %reshape_11 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_4, (2, 82, 384)), kwargs = {})
+    %_tensor_constant68 : [num_users=1] = get_attr[target=_tensor_constant68]
+    %_tensor_constant69 : [num_users=1] = get_attr[target=_tensor_constant69]
+    %linear_17 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_11, %_tensor_constant68, %_tensor_constant69), kwargs = {})
+    %dropout_13 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_17,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant70 : [num_users=1] = get_attr[target=_tensor_constant70]
+    %mul_8 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_13, %_tensor_constant70), kwargs = {})
+    %add_9 : [num_users=2] = call_function[target=torch.add](args = (%add_8, %mul_8), kwargs = {})
+    %_tensor_constant71 : [num_users=1] = get_attr[target=_tensor_constant71]
+    %_tensor_constant72 : [num_users=1] = get_attr[target=_tensor_constant72]
+    %layer_norm_9 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_9, (384,)), kwargs = {weight: %_tensor_constant71, bias: %_tensor_constant72, eps: 1e-06})
+    %_tensor_constant73 : [num_users=1] = get_attr[target=_tensor_constant73]
+    %_tensor_constant74 : [num_users=1] = get_attr[target=_tensor_constant74]
+    %linear_18 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_9, %_tensor_constant73, %_tensor_constant74), kwargs = {})
+    %gelu_4 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_18,), kwargs = {approximate: none})
+    %dropout_14 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_4,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant75 : [num_users=1] = get_attr[target=_tensor_constant75]
+    %_tensor_constant76 : [num_users=1] = get_attr[target=_tensor_constant76]
+    %linear_19 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_14, %_tensor_constant75, %_tensor_constant76), kwargs = {})
+    %dropout_15 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_19,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant77 : [num_users=1] = get_attr[target=_tensor_constant77]
+    %mul_9 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_15, %_tensor_constant77), kwargs = {})
+    %add_10 : [num_users=2] = call_function[target=torch.add](args = (%add_9, %mul_9), kwargs = {})
+    %_tensor_constant78 : [num_users=1] = get_attr[target=_tensor_constant78]
+    %_tensor_constant79 : [num_users=1] = get_attr[target=_tensor_constant79]
+    %layer_norm_10 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_10, (384,)), kwargs = {weight: %_tensor_constant78, bias: %_tensor_constant79, eps: 1e-06})
+    %_tensor_constant80 : [num_users=1] = get_attr[target=_tensor_constant80]
+    %_tensor_constant81 : [num_users=1] = get_attr[target=_tensor_constant81]
+    %linear_20 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_10, %_tensor_constant80, %_tensor_constant81), kwargs = {})
+    %reshape_12 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_20, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_6 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_12, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_5 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_6, 0), kwargs = {})
+    %getitem_15 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_5, 0), kwargs = {})
+    %getitem_16 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_5, 1), kwargs = {})
+    %getitem_17 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_5, 2), kwargs = {})
+    %scaled_dot_product_attention_5 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_15, %getitem_16, %getitem_17), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_5 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_5, 1, 2), kwargs = {})
+    %reshape_13 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_5, (2, 82, 384)), kwargs = {})
+    %_tensor_constant82 : [num_users=1] = get_attr[target=_tensor_constant82]
+    %_tensor_constant83 : [num_users=1] = get_attr[target=_tensor_constant83]
+    %linear_21 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_13, %_tensor_constant82, %_tensor_constant83), kwargs = {})
+    %dropout_16 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_21,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant84 : [num_users=1] = get_attr[target=_tensor_constant84]
+    %mul_10 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_16, %_tensor_constant84), kwargs = {})
+    %add_11 : [num_users=2] = call_function[target=torch.add](args = (%add_10, %mul_10), kwargs = {})
+    %_tensor_constant85 : [num_users=1] = get_attr[target=_tensor_constant85]
+    %_tensor_constant86 : [num_users=1] = get_attr[target=_tensor_constant86]
+    %layer_norm_11 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_11, (384,)), kwargs = {weight: %_tensor_constant85, bias: %_tensor_constant86, eps: 1e-06})
+    %_tensor_constant87 : [num_users=1] = get_attr[target=_tensor_constant87]
+    %_tensor_constant88 : [num_users=1] = get_attr[target=_tensor_constant88]
+    %linear_22 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_11, %_tensor_constant87, %_tensor_constant88), kwargs = {})
+    %gelu_5 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_22,), kwargs = {approximate: none})
+    %dropout_17 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_5,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant89 : [num_users=1] = get_attr[target=_tensor_constant89]
+    %_tensor_constant90 : [num_users=1] = get_attr[target=_tensor_constant90]
+    %linear_23 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_17, %_tensor_constant89, %_tensor_constant90), kwargs = {})
+    %dropout_18 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_23,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant91 : [num_users=1] = get_attr[target=_tensor_constant91]
+    %mul_11 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_18, %_tensor_constant91), kwargs = {})
+    %add_12 : [num_users=2] = call_function[target=torch.add](args = (%add_11, %mul_11), kwargs = {})
+    %_tensor_constant92 : [num_users=1] = get_attr[target=_tensor_constant92]
+    %_tensor_constant93 : [num_users=1] = get_attr[target=_tensor_constant93]
+    %layer_norm_12 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_12, (384,)), kwargs = {weight: %_tensor_constant92, bias: %_tensor_constant93, eps: 1e-06})
+    %_tensor_constant94 : [num_users=1] = get_attr[target=_tensor_constant94]
+    %_tensor_constant95 : [num_users=1] = get_attr[target=_tensor_constant95]
+    %linear_24 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_12, %_tensor_constant94, %_tensor_constant95), kwargs = {})
+    %reshape_14 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_24, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_7 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_14, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_6 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_7, 0), kwargs = {})
+    %getitem_18 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_6, 0), kwargs = {})
+    %getitem_19 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_6, 1), kwargs = {})
+    %getitem_20 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_6, 2), kwargs = {})
+    %scaled_dot_product_attention_6 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_18, %getitem_19, %getitem_20), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_6 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_6, 1, 2), kwargs = {})
+    %reshape_15 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_6, (2, 82, 384)), kwargs = {})
+    %_tensor_constant96 : [num_users=1] = get_attr[target=_tensor_constant96]
+    %_tensor_constant97 : [num_users=1] = get_attr[target=_tensor_constant97]
+    %linear_25 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_15, %_tensor_constant96, %_tensor_constant97), kwargs = {})
+    %dropout_19 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_25,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant98 : [num_users=1] = get_attr[target=_tensor_constant98]
+    %mul_12 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_19, %_tensor_constant98), kwargs = {})
+    %add_13 : [num_users=2] = call_function[target=torch.add](args = (%add_12, %mul_12), kwargs = {})
+    %_tensor_constant99 : [num_users=1] = get_attr[target=_tensor_constant99]
+    %_tensor_constant100 : [num_users=1] = get_attr[target=_tensor_constant100]
+    %layer_norm_13 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_13, (384,)), kwargs = {weight: %_tensor_constant99, bias: %_tensor_constant100, eps: 1e-06})
+    %_tensor_constant101 : [num_users=1] = get_attr[target=_tensor_constant101]
+    %_tensor_constant102 : [num_users=1] = get_attr[target=_tensor_constant102]
+    %linear_26 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_13, %_tensor_constant101, %_tensor_constant102), kwargs = {})
+    %gelu_6 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_26,), kwargs = {approximate: none})
+    %dropout_20 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_6,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant103 : [num_users=1] = get_attr[target=_tensor_constant103]
+    %_tensor_constant104 : [num_users=1] = get_attr[target=_tensor_constant104]
+    %linear_27 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_20, %_tensor_constant103, %_tensor_constant104), kwargs = {})
+    %dropout_21 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_27,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant105 : [num_users=1] = get_attr[target=_tensor_constant105]
+    %mul_13 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_21, %_tensor_constant105), kwargs = {})
+    %add_14 : [num_users=2] = call_function[target=torch.add](args = (%add_13, %mul_13), kwargs = {})
+    %_tensor_constant106 : [num_users=1] = get_attr[target=_tensor_constant106]
+    %_tensor_constant107 : [num_users=1] = get_attr[target=_tensor_constant107]
+    %layer_norm_14 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_14, (384,)), kwargs = {weight: %_tensor_constant106, bias: %_tensor_constant107, eps: 1e-06})
+    %_tensor_constant108 : [num_users=1] = get_attr[target=_tensor_constant108]
+    %_tensor_constant109 : [num_users=1] = get_attr[target=_tensor_constant109]
+    %linear_28 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_14, %_tensor_constant108, %_tensor_constant109), kwargs = {})
+    %reshape_16 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_28, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_8 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_16, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_7 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_8, 0), kwargs = {})
+    %getitem_21 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_7, 0), kwargs = {})
+    %getitem_22 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_7, 1), kwargs = {})
+    %getitem_23 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_7, 2), kwargs = {})
+    %scaled_dot_product_attention_7 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_21, %getitem_22, %getitem_23), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_7 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_7, 1, 2), kwargs = {})
+    %reshape_17 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_7, (2, 82, 384)), kwargs = {})
+    %_tensor_constant110 : [num_users=1] = get_attr[target=_tensor_constant110]
+    %_tensor_constant111 : [num_users=1] = get_attr[target=_tensor_constant111]
+    %linear_29 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_17, %_tensor_constant110, %_tensor_constant111), kwargs = {})
+    %dropout_22 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_29,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant112 : [num_users=1] = get_attr[target=_tensor_constant112]
+    %mul_14 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_22, %_tensor_constant112), kwargs = {})
+    %add_15 : [num_users=2] = call_function[target=torch.add](args = (%add_14, %mul_14), kwargs = {})
+    %_tensor_constant113 : [num_users=1] = get_attr[target=_tensor_constant113]
+    %_tensor_constant114 : [num_users=1] = get_attr[target=_tensor_constant114]
+    %layer_norm_15 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_15, (384,)), kwargs = {weight: %_tensor_constant113, bias: %_tensor_constant114, eps: 1e-06})
+    %_tensor_constant115 : [num_users=1] = get_attr[target=_tensor_constant115]
+    %_tensor_constant116 : [num_users=1] = get_attr[target=_tensor_constant116]
+    %linear_30 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_15, %_tensor_constant115, %_tensor_constant116), kwargs = {})
+    %gelu_7 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_30,), kwargs = {approximate: none})
+    %dropout_23 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_7,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant117 : [num_users=1] = get_attr[target=_tensor_constant117]
+    %_tensor_constant118 : [num_users=1] = get_attr[target=_tensor_constant118]
+    %linear_31 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_23, %_tensor_constant117, %_tensor_constant118), kwargs = {})
+    %dropout_24 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_31,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant119 : [num_users=1] = get_attr[target=_tensor_constant119]
+    %mul_15 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_24, %_tensor_constant119), kwargs = {})
+    %add_16 : [num_users=2] = call_function[target=torch.add](args = (%add_15, %mul_15), kwargs = {})
+    %_tensor_constant120 : [num_users=1] = get_attr[target=_tensor_constant120]
+    %_tensor_constant121 : [num_users=1] = get_attr[target=_tensor_constant121]
+    %layer_norm_16 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_16, (384,)), kwargs = {weight: %_tensor_constant120, bias: %_tensor_constant121, eps: 1e-06})
+    %_tensor_constant122 : [num_users=1] = get_attr[target=_tensor_constant122]
+    %_tensor_constant123 : [num_users=1] = get_attr[target=_tensor_constant123]
+    %linear_32 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_16, %_tensor_constant122, %_tensor_constant123), kwargs = {})
+    %reshape_18 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_32, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_9 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_18, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_8 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_9, 0), kwargs = {})
+    %getitem_24 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_8, 0), kwargs = {})
+    %getitem_25 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_8, 1), kwargs = {})
+    %getitem_26 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_8, 2), kwargs = {})
+    %scaled_dot_product_attention_8 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_24, %getitem_25, %getitem_26), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_8 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_8, 1, 2), kwargs = {})
+    %reshape_19 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_8, (2, 82, 384)), kwargs = {})
+    %_tensor_constant124 : [num_users=1] = get_attr[target=_tensor_constant124]
+    %_tensor_constant125 : [num_users=1] = get_attr[target=_tensor_constant125]
+    %linear_33 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_19, %_tensor_constant124, %_tensor_constant125), kwargs = {})
+    %dropout_25 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_33,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant126 : [num_users=1] = get_attr[target=_tensor_constant126]
+    %mul_16 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_25, %_tensor_constant126), kwargs = {})
+    %add_17 : [num_users=2] = call_function[target=torch.add](args = (%add_16, %mul_16), kwargs = {})
+    %_tensor_constant127 : [num_users=1] = get_attr[target=_tensor_constant127]
+    %_tensor_constant128 : [num_users=1] = get_attr[target=_tensor_constant128]
+    %layer_norm_17 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_17, (384,)), kwargs = {weight: %_tensor_constant127, bias: %_tensor_constant128, eps: 1e-06})
+    %_tensor_constant129 : [num_users=1] = get_attr[target=_tensor_constant129]
+    %_tensor_constant130 : [num_users=1] = get_attr[target=_tensor_constant130]
+    %linear_34 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_17, %_tensor_constant129, %_tensor_constant130), kwargs = {})
+    %gelu_8 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_34,), kwargs = {approximate: none})
+    %dropout_26 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_8,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant131 : [num_users=1] = get_attr[target=_tensor_constant131]
+    %_tensor_constant132 : [num_users=1] = get_attr[target=_tensor_constant132]
+    %linear_35 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_26, %_tensor_constant131, %_tensor_constant132), kwargs = {})
+    %dropout_27 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_35,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant133 : [num_users=1] = get_attr[target=_tensor_constant133]
+    %mul_17 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_27, %_tensor_constant133), kwargs = {})
+    %add_18 : [num_users=2] = call_function[target=torch.add](args = (%add_17, %mul_17), kwargs = {})
+    %_tensor_constant134 : [num_users=1] = get_attr[target=_tensor_constant134]
+    %_tensor_constant135 : [num_users=1] = get_attr[target=_tensor_constant135]
+    %layer_norm_18 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_18, (384,)), kwargs = {weight: %_tensor_constant134, bias: %_tensor_constant135, eps: 1e-06})
+    %_tensor_constant136 : [num_users=1] = get_attr[target=_tensor_constant136]
+    %_tensor_constant137 : [num_users=1] = get_attr[target=_tensor_constant137]
+    %linear_36 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_18, %_tensor_constant136, %_tensor_constant137), kwargs = {})
+    %reshape_20 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_36, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_10 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_20, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_9 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_10, 0), kwargs = {})
+    %getitem_27 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_9, 0), kwargs = {})
+    %getitem_28 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_9, 1), kwargs = {})
+    %getitem_29 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_9, 2), kwargs = {})
+    %scaled_dot_product_attention_9 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_27, %getitem_28, %getitem_29), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_9 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_9, 1, 2), kwargs = {})
+    %reshape_21 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_9, (2, 82, 384)), kwargs = {})
+    %_tensor_constant138 : [num_users=1] = get_attr[target=_tensor_constant138]
+    %_tensor_constant139 : [num_users=1] = get_attr[target=_tensor_constant139]
+    %linear_37 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_21, %_tensor_constant138, %_tensor_constant139), kwargs = {})
+    %dropout_28 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_37,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant140 : [num_users=1] = get_attr[target=_tensor_constant140]
+    %mul_18 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_28, %_tensor_constant140), kwargs = {})
+    %add_19 : [num_users=2] = call_function[target=torch.add](args = (%add_18, %mul_18), kwargs = {})
+    %_tensor_constant141 : [num_users=1] = get_attr[target=_tensor_constant141]
+    %_tensor_constant142 : [num_users=1] = get_attr[target=_tensor_constant142]
+    %layer_norm_19 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_19, (384,)), kwargs = {weight: %_tensor_constant141, bias: %_tensor_constant142, eps: 1e-06})
+    %_tensor_constant143 : [num_users=1] = get_attr[target=_tensor_constant143]
+    %_tensor_constant144 : [num_users=1] = get_attr[target=_tensor_constant144]
+    %linear_38 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_19, %_tensor_constant143, %_tensor_constant144), kwargs = {})
+    %gelu_9 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_38,), kwargs = {approximate: none})
+    %dropout_29 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_9,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant145 : [num_users=1] = get_attr[target=_tensor_constant145]
+    %_tensor_constant146 : [num_users=1] = get_attr[target=_tensor_constant146]
+    %linear_39 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_29, %_tensor_constant145, %_tensor_constant146), kwargs = {})
+    %dropout_30 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_39,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant147 : [num_users=1] = get_attr[target=_tensor_constant147]
+    %mul_19 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_30, %_tensor_constant147), kwargs = {})
+    %add_20 : [num_users=2] = call_function[target=torch.add](args = (%add_19, %mul_19), kwargs = {})
+    %_tensor_constant148 : [num_users=1] = get_attr[target=_tensor_constant148]
+    %_tensor_constant149 : [num_users=1] = get_attr[target=_tensor_constant149]
+    %layer_norm_20 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_20, (384,)), kwargs = {weight: %_tensor_constant148, bias: %_tensor_constant149, eps: 1e-06})
+    %_tensor_constant150 : [num_users=1] = get_attr[target=_tensor_constant150]
+    %_tensor_constant151 : [num_users=1] = get_attr[target=_tensor_constant151]
+    %linear_40 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_20, %_tensor_constant150, %_tensor_constant151), kwargs = {})
+    %reshape_22 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_40, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_11 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_22, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_10 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_11, 0), kwargs = {})
+    %getitem_30 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_10, 0), kwargs = {})
+    %getitem_31 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_10, 1), kwargs = {})
+    %getitem_32 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_10, 2), kwargs = {})
+    %scaled_dot_product_attention_10 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_30, %getitem_31, %getitem_32), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_10 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_10, 1, 2), kwargs = {})
+    %reshape_23 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_10, (2, 82, 384)), kwargs = {})
+    %_tensor_constant152 : [num_users=1] = get_attr[target=_tensor_constant152]
+    %_tensor_constant153 : [num_users=1] = get_attr[target=_tensor_constant153]
+    %linear_41 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_23, %_tensor_constant152, %_tensor_constant153), kwargs = {})
+    %dropout_31 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_41,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant154 : [num_users=1] = get_attr[target=_tensor_constant154]
+    %mul_20 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_31, %_tensor_constant154), kwargs = {})
+    %add_21 : [num_users=2] = call_function[target=torch.add](args = (%add_20, %mul_20), kwargs = {})
+    %_tensor_constant155 : [num_users=1] = get_attr[target=_tensor_constant155]
+    %_tensor_constant156 : [num_users=1] = get_attr[target=_tensor_constant156]
+    %layer_norm_21 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_21, (384,)), kwargs = {weight: %_tensor_constant155, bias: %_tensor_constant156, eps: 1e-06})
+    %_tensor_constant157 : [num_users=1] = get_attr[target=_tensor_constant157]
+    %_tensor_constant158 : [num_users=1] = get_attr[target=_tensor_constant158]
+    %linear_42 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_21, %_tensor_constant157, %_tensor_constant158), kwargs = {})
+    %gelu_10 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_42,), kwargs = {approximate: none})
+    %dropout_32 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_10,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant159 : [num_users=1] = get_attr[target=_tensor_constant159]
+    %_tensor_constant160 : [num_users=1] = get_attr[target=_tensor_constant160]
+    %linear_43 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_32, %_tensor_constant159, %_tensor_constant160), kwargs = {})
+    %dropout_33 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_43,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant161 : [num_users=1] = get_attr[target=_tensor_constant161]
+    %mul_21 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_33, %_tensor_constant161), kwargs = {})
+    %add_22 : [num_users=2] = call_function[target=torch.add](args = (%add_21, %mul_21), kwargs = {})
+    %_tensor_constant162 : [num_users=1] = get_attr[target=_tensor_constant162]
+    %_tensor_constant163 : [num_users=1] = get_attr[target=_tensor_constant163]
+    %layer_norm_22 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_22, (384,)), kwargs = {weight: %_tensor_constant162, bias: %_tensor_constant163, eps: 1e-06})
+    %_tensor_constant164 : [num_users=1] = get_attr[target=_tensor_constant164]
+    %_tensor_constant165 : [num_users=1] = get_attr[target=_tensor_constant165]
+    %linear_44 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_22, %_tensor_constant164, %_tensor_constant165), kwargs = {})
+    %reshape_24 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_44, (2, 82, 3, 6, 64)), kwargs = {})
+    %permute_12 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_24, (2, 0, 3, 1, 4)), kwargs = {})
+    %unbind_11 : [num_users=3] = call_function[target=torch.unbind](args = (%permute_12, 0), kwargs = {})
+    %getitem_33 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_11, 0), kwargs = {})
+    %getitem_34 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_11, 1), kwargs = {})
+    %getitem_35 : [num_users=1] = call_function[target=operator.getitem](args = (%unbind_11, 2), kwargs = {})
+    %scaled_dot_product_attention_11 : [num_users=1] = call_function[target=torch._C._nn.scaled_dot_product_attention](args = (%getitem_33, %getitem_34, %getitem_35), kwargs = {attn_mask: None, dropout_p: 0.0, is_causal: False})
+    %transpose_11 : [num_users=1] = call_function[target=torch.transpose](args = (%scaled_dot_product_attention_11, 1, 2), kwargs = {})
+    %reshape_25 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_11, (2, 82, 384)), kwargs = {})
+    %_tensor_constant166 : [num_users=1] = get_attr[target=_tensor_constant166]
+    %_tensor_constant167 : [num_users=1] = get_attr[target=_tensor_constant167]
+    %linear_45 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_25, %_tensor_constant166, %_tensor_constant167), kwargs = {})
+    %dropout_34 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_45,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant168 : [num_users=1] = get_attr[target=_tensor_constant168]
+    %mul_22 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_34, %_tensor_constant168), kwargs = {})
+    %add_23 : [num_users=2] = call_function[target=torch.add](args = (%add_22, %mul_22), kwargs = {})
+    %_tensor_constant169 : [num_users=1] = get_attr[target=_tensor_constant169]
+    %_tensor_constant170 : [num_users=1] = get_attr[target=_tensor_constant170]
+    %layer_norm_23 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_23, (384,)), kwargs = {weight: %_tensor_constant169, bias: %_tensor_constant170, eps: 1e-06})
+    %_tensor_constant171 : [num_users=1] = get_attr[target=_tensor_constant171]
+    %_tensor_constant172 : [num_users=1] = get_attr[target=_tensor_constant172]
+    %linear_46 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_23, %_tensor_constant171, %_tensor_constant172), kwargs = {})
+    %gelu_11 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_46,), kwargs = {approximate: none})
+    %dropout_35 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%gelu_11,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant173 : [num_users=1] = get_attr[target=_tensor_constant173]
+    %_tensor_constant174 : [num_users=1] = get_attr[target=_tensor_constant174]
+    %linear_47 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%dropout_35, %_tensor_constant173, %_tensor_constant174), kwargs = {})
+    %dropout_36 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_47,), kwargs = {p: 0.0, training: False, inplace: False})
+    %_tensor_constant175 : [num_users=1] = get_attr[target=_tensor_constant175]
+    %mul_23 : [num_users=1] = call_function[target=torch.mul](args = (%dropout_36, %_tensor_constant175), kwargs = {})
+    %add_24 : [num_users=1] = call_function[target=torch.add](args = (%add_23, %mul_23), kwargs = {})
+    %_tensor_constant176 : [num_users=1] = get_attr[target=_tensor_constant176]
+    %_tensor_constant177 : [num_users=1] = get_attr[target=_tensor_constant177]
+    %layer_norm_24 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_24, (384,)), kwargs = {weight: %_tensor_constant176, bias: %_tensor_constant177, eps: 1e-06})
+    %getitem_36 : [num_users=1] = call_function[target=operator.getitem](args = (%layer_norm_24, (slice(None, None, None), slice(1, None, None))), kwargs = {})
+    %float_2 : [num_users=1] = call_method[target=float](args = (%getitem_36,), kwargs = {})
+    %reshape_26 : [num_users=1] = call_function[target=torch.reshape](args = (%float_2, (2, 9, 9, 384)), kwargs = {})
+    %permute_13 : [num_users=1] = call_function[target=torch.permute](args = (%reshape_26, (0, 3, 1, 2)), kwargs = {})
+    %_tensor_constant178 : [num_users=1] = get_attr[target=_tensor_constant178]
+    %_tensor_constant179 : [num_users=1] = get_attr[target=_tensor_constant179]
+    %conv2d_1 : [num_users=1] = call_function[target=torch.conv2d](args = (%permute_13, %_tensor_constant178, %_tensor_constant179, (1, 1), (0, 0), (1, 1), 1), kwargs = {})
+    %relu : [num_users=1] = call_function[target=torch.nn.functional.relu](args = (%conv2d_1,), kwargs = {inplace: False})
+    %adaptive_avg_pool2d : [num_users=1] = call_function[target=torch.nn.functional.adaptive_avg_pool2d](args = (%relu, (8, 16)), kwargs = {})
+    %reshape_27 : [num_users=1] = call_function[target=torch.reshape](args = (%adaptive_avg_pool2d, (2, 1, 128, -1)), kwargs = {})
+    %_tensor_constant180 : [num_users=1] = get_attr[target=_tensor_constant180]
+    %_tensor_constant181 : [num_users=1] = get_attr[target=_tensor_constant181]
+    %linear_48 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_27, %_tensor_constant180, %_tensor_constant181), kwargs = {})
+    %dropout_37 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_48,), kwargs = {p: 0.1, training: False, inplace: False})
+    %_tensor_constant182 : [num_users=1] = get_attr[target=_tensor_constant182]
+    %add_25 : [num_users=1] = call_function[target=torch.add](args = (%dropout_37, %_tensor_constant182), kwargs = {})
+    %permute_14 : [num_users=1] = call_function[target=torch.permute](args = (%add_25, (1, 0, 2, 3)), kwargs = {})
+    %reshape_28 : [num_users=1] = call_function[target=torch.reshape](args = (%permute_14, (1, 256, 128)), kwargs = {})
+    %_tensor_constant183 : [num_users=1] = get_attr[target=_tensor_constant183]
+    %cat_4 : [num_users=2] = call_function[target=torch.cat](args = ([%_tensor_constant183, %reshape_28],), kwargs = {dim: 1})
+    %_tensor_constant184 : [num_users=1] = get_attr[target=_tensor_constant184]
+    %_tensor_constant185 : [num_users=1] = get_attr[target=_tensor_constant185]
+    %layer_norm_25 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%cat_4, (128,)), kwargs = {weight: %_tensor_constant184, bias: %_tensor_constant185, eps: 1e-05})
+    %_tensor_constant186 : [num_users=1] = get_attr[target=_tensor_constant186]
+    %_tensor_constant187 : [num_users=1] = get_attr[target=_tensor_constant187]
+    %linear_49 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_25, %_tensor_constant186, %_tensor_constant187), kwargs = {})
+    %reshape_29 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_49, (1, 257, 3, 4, 32)), kwargs = {})
+    %permute_15 : [num_users=3] = call_function[target=torch.permute](args = (%reshape_29, (2, 0, 3, 1, 4)), kwargs = {})
+    %getitem_37 : [num_users=1] = call_function[target=operator.getitem](args = (%permute_15, 0), kwargs = {})
+    %getitem_38 : [num_users=1] = call_function[target=operator.getitem](args = (%permute_15, 1), kwargs = {})
+    %getitem_39 : [num_users=1] = call_function[target=operator.getitem](args = (%permute_15, 2), kwargs = {})
+    %transpose_12 : [num_users=1] = call_function[target=torch.transpose](args = (%getitem_38, -2, -1), kwargs = {})
+    %matmul : [num_users=1] = call_function[target=torch.matmul](args = (%getitem_37, %transpose_12), kwargs = {})
+    %mul_24 : [num_users=1] = call_function[target=torch.mul](args = (%matmul, 0.17677669529663687), kwargs = {})
+    %_tensor_constant188 : [num_users=1] = get_attr[target=_tensor_constant188]
+    %add_26 : [num_users=1] = call_function[target=torch.add](args = (%mul_24, %_tensor_constant188), kwargs = {})
+    %softmax : [num_users=1] = call_function[target=torch.softmax](args = (%add_26,), kwargs = {dim: -1})
+    %dropout_38 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%softmax,), kwargs = {p: 0.1, training: False, inplace: False})
+    %matmul_1 : [num_users=1] = call_function[target=torch.matmul](args = (%dropout_38, %getitem_39), kwargs = {})
+    %transpose_13 : [num_users=1] = call_function[target=torch.transpose](args = (%matmul_1, 1, 2), kwargs = {})
+    %reshape_30 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_13, (1, 257, 128)), kwargs = {})
+    %_tensor_constant189 : [num_users=1] = get_attr[target=_tensor_constant189]
+    %_tensor_constant190 : [num_users=1] = get_attr[target=_tensor_constant190]
+    %linear_50 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_30, %_tensor_constant189, %_tensor_constant190), kwargs = {})
+    %dropout_39 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_50,), kwargs = {p: 0.1, training: False, inplace: False})
+    %add_27 : [num_users=2] = call_function[target=torch.add](args = (%cat_4, %dropout_39), kwargs = {})
+    %_tensor_constant191 : [num_users=1] = get_attr[target=_tensor_constant191]
+    %_tensor_constant192 : [num_users=1] = get_attr[target=_tensor_constant192]
+    %layer_norm_26 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_27, (128,)), kwargs = {weight: %_tensor_constant191, bias: %_tensor_constant192, eps: 1e-05})
+    %_tensor_constant193 : [num_users=1] = get_attr[target=_tensor_constant193]
+    %_tensor_constant194 : [num_users=1] = get_attr[target=_tensor_constant194]
+    %linear_51 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_26, %_tensor_constant193, %_tensor_constant194), kwargs = {})
+    %gelu_12 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_51,), kwargs = {approximate: none})
+    %_tensor_constant195 : [num_users=1] = get_attr[target=_tensor_constant195]
+    %_tensor_constant196 : [num_users=1] = get_attr[target=_tensor_constant196]
+    %linear_52 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%gelu_12, %_tensor_constant195, %_tensor_constant196), kwargs = {})
+    %dropout_40 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_52,), kwargs = {p: 0.1, training: False, inplace: False})
+    %add_28 : [num_users=2] = call_function[target=torch.add](args = (%add_27, %dropout_40), kwargs = {})
+    %_tensor_constant197 : [num_users=1] = get_attr[target=_tensor_constant197]
+    %_tensor_constant198 : [num_users=1] = get_attr[target=_tensor_constant198]
+    %layer_norm_27 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_28, (128,)), kwargs = {weight: %_tensor_constant197, bias: %_tensor_constant198, eps: 1e-05})
+    %_tensor_constant199 : [num_users=1] = get_attr[target=_tensor_constant199]
+    %_tensor_constant200 : [num_users=1] = get_attr[target=_tensor_constant200]
+    %linear_53 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_27, %_tensor_constant199, %_tensor_constant200), kwargs = {})
+    %reshape_31 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_53, (1, 257, 3, 4, 32)), kwargs = {})
+    %permute_16 : [num_users=3] = call_function[target=torch.permute](args = (%reshape_31, (2, 0, 3, 1, 4)), kwargs = {})
+    %getitem_40 : [num_users=1] = call_function[target=operator.getitem](args = (%permute_16, 0), kwargs = {})
+    %getitem_41 : [num_users=1] = call_function[target=operator.getitem](args = (%permute_16, 1), kwargs = {})
+    %getitem_42 : [num_users=1] = call_function[target=operator.getitem](args = (%permute_16, 2), kwargs = {})
+    %transpose_14 : [num_users=1] = call_function[target=torch.transpose](args = (%getitem_41, -2, -1), kwargs = {})
+    %matmul_2 : [num_users=1] = call_function[target=torch.matmul](args = (%getitem_40, %transpose_14), kwargs = {})
+    %mul_25 : [num_users=1] = call_function[target=torch.mul](args = (%matmul_2, 0.17677669529663687), kwargs = {})
+    %_tensor_constant188_1 : [num_users=1] = get_attr[target=_tensor_constant188]
+    %add_29 : [num_users=1] = call_function[target=torch.add](args = (%mul_25, %_tensor_constant188_1), kwargs = {})
+    %softmax_1 : [num_users=1] = call_function[target=torch.softmax](args = (%add_29,), kwargs = {dim: -1})
+    %dropout_41 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%softmax_1,), kwargs = {p: 0.1, training: False, inplace: False})
+    %matmul_3 : [num_users=1] = call_function[target=torch.matmul](args = (%dropout_41, %getitem_42), kwargs = {})
+    %transpose_15 : [num_users=1] = call_function[target=torch.transpose](args = (%matmul_3, 1, 2), kwargs = {})
+    %reshape_32 : [num_users=1] = call_function[target=torch.reshape](args = (%transpose_15, (1, 257, 128)), kwargs = {})
+    %_tensor_constant201 : [num_users=1] = get_attr[target=_tensor_constant201]
+    %_tensor_constant202 : [num_users=1] = get_attr[target=_tensor_constant202]
+    %linear_54 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%reshape_32, %_tensor_constant201, %_tensor_constant202), kwargs = {})
+    %dropout_42 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_54,), kwargs = {p: 0.1, training: False, inplace: False})
+    %add_30 : [num_users=2] = call_function[target=torch.add](args = (%add_28, %dropout_42), kwargs = {})
+    %_tensor_constant203 : [num_users=1] = get_attr[target=_tensor_constant203]
+    %_tensor_constant204 : [num_users=1] = get_attr[target=_tensor_constant204]
+    %layer_norm_28 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_30, (128,)), kwargs = {weight: %_tensor_constant203, bias: %_tensor_constant204, eps: 1e-05})
+    %_tensor_constant205 : [num_users=1] = get_attr[target=_tensor_constant205]
+    %_tensor_constant206 : [num_users=1] = get_attr[target=_tensor_constant206]
+    %linear_55 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_28, %_tensor_constant205, %_tensor_constant206), kwargs = {})
+    %gelu_13 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_55,), kwargs = {approximate: none})
+    %_tensor_constant207 : [num_users=1] = get_attr[target=_tensor_constant207]
+    %_tensor_constant208 : [num_users=1] = get_attr[target=_tensor_constant208]
+    %linear_56 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%gelu_13, %_tensor_constant207, %_tensor_constant208), kwargs = {})
+    %dropout_43 : [num_users=1] = call_function[target=torch.nn.functional.dropout](args = (%linear_56,), kwargs = {p: 0.1, training: False, inplace: False})
+    %add_31 : [num_users=1] = call_function[target=torch.add](args = (%add_30, %dropout_43), kwargs = {})
+    %_tensor_constant209 : [num_users=1] = get_attr[target=_tensor_constant209]
+    %_tensor_constant210 : [num_users=1] = get_attr[target=_tensor_constant210]
+    %layer_norm_29 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%add_31, (128,)), kwargs = {weight: %_tensor_constant209, bias: %_tensor_constant210, eps: 1e-05})
+    %_tensor_constant211 : [num_users=1] = get_attr[target=_tensor_constant211]
+    %_tensor_constant212 : [num_users=1] = get_attr[target=_tensor_constant212]
+    %linear_57 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%layer_norm_29, %_tensor_constant211, %_tensor_constant212), kwargs = {})
+    %getitem_43 : [num_users=1] = call_function[target=operator.getitem](args = (%linear_57, (slice(None, None, None), 0)), kwargs = {})
+    %_tensor_constant213 : [num_users=1] = get_attr[target=_tensor_constant213]
+    %_tensor_constant214 : [num_users=1] = get_attr[target=_tensor_constant214]
+    %linear_58 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%getitem_43, %_tensor_constant213, %_tensor_constant214), kwargs = {})
+    %gelu_14 : [num_users=1] = call_function[target=torch._C._nn.gelu](args = (%linear_58,), kwargs = {approximate: none})
+    %_tensor_constant215 : [num_users=1] = get_attr[target=_tensor_constant215]
+    %_tensor_constant216 : [num_users=1] = get_attr[target=_tensor_constant216]
+    %linear_59 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%gelu_14, %_tensor_constant215, %_tensor_constant216), kwargs = {})
+    %reshape_33 : [num_users=1] = call_function[target=torch.reshape](args = (%linear_59, (1, -1)), kwargs = {})
+    %cat_5 : [num_users=2] = call_function[target=torch.cat](args = ([%div, %reshape_33],), kwargs = {dim: -1})
+    %unsqueeze : [num_users=1] = call_function[target=torch.unsqueeze](args = (%cat_5, 0), kwargs = {})
+    %_tensor_constant217 : [num_users=1] = get_attr[target=_tensor_constant217]
+    %_tensor_constant218 : [num_users=1] = get_attr[target=_tensor_constant218]
+    %_tensor_constant219 : [num_users=1] = get_attr[target=_tensor_constant219]
+    %_tensor_constant220 : [num_users=1] = get_attr[target=_tensor_constant220]
+    %lstm : [num_users=3] = call_function[target=torch.lstm](args = (%unsqueeze, (%actor_state_0, %actor_state_1), [%_tensor_constant217, %_tensor_constant218, %_tensor_constant219, %_tensor_constant220], True, 1, 0.0, False, False, False), kwargs = {})
+    %getitem_44 : [num_users=1] = call_function[target=operator.getitem](args = (%lstm, 0), kwargs = {})
+    %getitem_45 : [num_users=1] = call_function[target=operator.getitem](args = (%lstm, 1), kwargs = {})
+    %getitem_46 : [num_users=1] = call_function[target=operator.getitem](args = (%lstm, 2), kwargs = {})
+    %squeeze : [num_users=1] = call_function[target=torch.squeeze](args = (%getitem_44, 0), kwargs = {})
+    %_tensor_constant221 : [num_users=1] = get_attr[target=_tensor_constant221]
+    %_tensor_constant222 : [num_users=1] = get_attr[target=_tensor_constant222]
+    %layer_norm_30 : [num_users=1] = call_function[target=torch.nn.functional.layer_norm](args = (%squeeze, (1024,)), kwargs = {weight: %_tensor_constant221, bias: %_tensor_constant222, eps: 1e-05})
+    %reshape_34 : [num_users=1] = call_function[target=torch.reshape](args = (%cat_5, (1, -1)), kwargs = {})
+    %cat_6 : [num_users=1] = call_function[target=torch.cat](args = ([%layer_norm_30, %reshape_34],), kwargs = {dim: -1})
+    %_tensor_constant229 : [num_users=1] = get_attr[target=_tensor_constant229]
+    %_tensor_constant230 : [num_users=1] = get_attr[target=_tensor_constant230]
+    %linear_63 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%cat_6, %_tensor_constant229, %_tensor_constant230), kwargs = {})
+    %elu_2 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%linear_63,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant231 : [num_users=1] = get_attr[target=_tensor_constant231]
+    %_tensor_constant232 : [num_users=1] = get_attr[target=_tensor_constant232]
+    %linear_64 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%elu_2, %_tensor_constant231, %_tensor_constant232), kwargs = {})
+    %elu_3 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%linear_64,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant233 : [num_users=1] = get_attr[target=_tensor_constant233]
+    %_tensor_constant234 : [num_users=1] = get_attr[target=_tensor_constant234]
+    %linear_65 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%elu_3, %_tensor_constant233, %_tensor_constant234), kwargs = {})
+    %clamp : [num_users=1] = call_function[target=torch.clamp](args = (%linear_65, -1.0, 1.0), kwargs = {})
+    %_tensor_constant235 : [num_users=1] = get_attr[target=_tensor_constant235]
+    %mul_26 : [num_users=1] = call_function[target=torch.mul](args = (%clamp, %_tensor_constant235), kwargs = {})
+    return (mul_26, getitem_45, getitem_46)
+[DEBUG]: Graph module inputs: ['eef_pos', 'eef_rot_6d', 'wrist_1', 'wrist_2', 'actor_state_0', 'actor_state_1']
+[DEBUG]: Graph module outputs: ['arm_action', 'actor_state_0', 'actor_state_1']
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortWristCamera detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[SECTION]: Discovered 1 nodes
+
+[SECTION]: Compiling DisplayPortWristCamera
+
+[INFO]: [DisplayPortWristCamera] Renaming overlapping ONNX input/output names: ['actor_state_0', 'actor_state_1']
+[DEBUG]: changing input name from actor_state_0 to actor_state_0_in for model DisplayPortWristCamera
+[DEBUG]: changing output name from actor_state_0 to actor_state_0_out for model DisplayPortWristCamera
+[DEBUG]: changing input name from actor_state_1 to actor_state_1_in for model DisplayPortWristCamera
+[DEBUG]: changing output name from actor_state_1 to actor_state_1_out for model DisplayPortWristCamera
+[INFO]: Success
+
+[SECTION]: Processing Node Connections Using Tagged Values
+
+[INFO]: Found feedback connection: DisplayPortWristCamera/actor_state_0_out  -> DisplayPortWristCamera/actor_state_0_in
+[INFO]: Found feedback connection: DisplayPortWristCamera/actor_state_1_out  -> DisplayPortWristCamera/actor_state_1_in
+[SECTION]: Discovering graph inputs and outputs
+
+[INFO]: Discovered 4 graph inputs
+[INFO]: Discovered 1 graph outputs
+[SECTION]: Validating connection compatibility
+
+[INFO]: Saving feedback initial values to /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/dextrah_dino_m2999/DisplayPortWristCamera/DisplayPortWristCamera_initial_values.safetensors
+[SECTION]: Saving 1 models to /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/dextrah_dino_m2999/DisplayPortWristCamera
+
+[INFO]: Saving DisplayPortWristCamera
+[INFO]: Success
+
+[SECTION]: Compiling graph parameters for 1 nodes
+
+[INFO]: Compiling parameters for DisplayPortWristCamera
+[INFO]: Graph visualization saved as: /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/dextrah_dino_m2999/DisplayPortWristCamera/DisplayPortWristCamera.png
+[SECTION]: Graph Statistics
+
+[INFO]: - Computation nodes: 1
+[INFO]: - Dangling inputs: 4
+[INFO]: - Dangling outputs: 1
+[INFO]: - Internal connections: 2
+[INFO]: - Total edges: 7
+[SYSTEM]: LEAPP export artifacts saved:
+Export directory: /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/dextrah_dino_m2999/DisplayPortWristCamera
+Graph YAML: /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/dextrah_dino_m2999/DisplayPortWristCamera/DisplayPortWristCamera.yaml
+Models:
+- DisplayPortWristCamera: /home/shauryad/workspaces/rl_policy/osmo/custom_fingers_suite/out/leapp_vision/dextrah_dino_m2999/DisplayPortWristCamera/DisplayPortWristCamera.onnx
+[SECTION]: Validating 1 models
+
+[INFO]: Validating DisplayPortWristCamera...
+[WARNING]: CUDA execution provider not available. Falling back to CPU.
+[INFO]:   [PASS] DisplayPortWristCamera passed validation (5 examples)
+[SECTION]: Validation Summary
+
+[INFO]:   Passed: 1/1

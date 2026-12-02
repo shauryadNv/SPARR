@@ -20,11 +20,17 @@ robot:
 policy:
   # Base policy: RSL-RL checkpoint and its params/ yamls. Relative paths are
   # resolved against the repository root.
-  checkpoint: taskspace_physx/uncalib_none_g4_m950/model_950.pt
-  agent_yaml: taskspace_physx/uncalib_none_g4_m950/params/agent.yaml
-  env_yaml: taskspace_physx/uncalib_none_g4_m950/params/env.yaml
+  checkpoint: physx/uncalib_none_g4_m950/model_950.pt
+  agent_yaml: physx/uncalib_none_g4_m950/params/agent.yaml
+  env_yaml: physx/uncalib_none_g4_m950/params/env.yaml
+  # checkpoint: vision_policies_bundle/dextrah_dino_m2999/model_2999.pt
+  # agent_yaml: vision_policies_bundle/dextrah_dino_m2999/agent.yaml
+  # env_yaml: vision_policies_bundle/dextrah_dino_m2999/env.yaml
   device: cuda:0
   control_rate_hz: 15.0
+  # Multiplies the checkpoint's position/orientation scale (commanded delta per
+  # normalized action unit). Vision bundles train at 0.025 against a soft sim OSC;
+  # on the stiff Flexiv controller use ~0.04 (1 mm/step) up to ~0.1 (2.5 mm/step).
   action_scale_multiplier: 1.0
   # true: sample actions (required for demonstrations). false: use the mean.
   stochastic: true
@@ -38,7 +44,8 @@ socket:
   # Pose of the socket OPENING (where the plug enters) in the world frame,
   # [x, y, z, qx, qy, qz, qw]; the success reference. Enter the pose you
   # measured at the opening; the socket root is derived from it automatically.
-  opening_pose_world_xyzw: [0.47625, 0.122, 0.071, 0.5, 0.5, 0.5, -0.5]
+  opening_pose_world_xyzw: [0.47575, 0.127, 0.085, 0.5, 0.5, 0.5, -0.5]
+  # opening_pose_world_xyzw: [0.477, 0.127, 0.085, 0.5, 0.5, 0.5, -0.5]
   source: parameter
 
 randomization:
@@ -46,14 +53,16 @@ randomization:
   numpy_seed: 0
   # Start-pose randomization (+/- half range).
   start:
-    xy_half_range_m: [0.0, 0.0]
+    xy_half_range_m: [0.01, 0.01]
+    # xy_half_range_m: [0.0, 0.0]
     z_half_range_m: 0.0
     roll_half_range_rad: 0.0
     pitch_half_range_rad: 0.0
     yaw_half_range_rad: 0.0
   # Noise on the socket pose given to the policy; success uses the true pose.
   socket_policy_observation:
-    xy_half_range_m: [0.0, 0.0]
+    # xy_half_range_m: [0.0015, 0.0015]
+    xy_half_range_m: [0.001, 0.001]
     z_half_range_m: 0.0
     roll_half_range_rad: 0.0
     pitch_half_range_rad: 0.0
@@ -63,7 +72,7 @@ success:
   # Per-axis tool-to-socket keypoint tolerance. The tool keypoint sits ~4 cm
   # behind the plug tip, so a seated plug reads |dz| ~= 40 mm.
   metric: eef_keypoint_to_socket_keypoint_axis_tolerances
-  axis_tolerances_m: [0.008, 0.008, 0.041]
+  axis_tolerances_m: [0.008, 0.008, 0.039]
   distance_threshold_m: null
   # Consecutive steps inside tolerance before success fires.
   hold_steps: 3
@@ -113,7 +122,9 @@ cameras:
 
 recording:
   # One .h5 per session; relative to the repository root.
-  output_directory: data/phase1
+  output_directory: data/phase1/1_5mm_noise_10mm_off_base_stochastic_clean
+  # output_directory: data/phase1/gt_base_deterministic
+  # output_directory: data/phase1/gt_base_deterministic
   target_successes: 500
   # Rollout time limit; a trial that has not succeeded by then fails.
   trial_timeout_s: 10.0

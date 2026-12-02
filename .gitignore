@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.idea/
+
+# colcon overlay build products from the in-container session workspace.
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# Data and model artifacts -- never source. No trailing slash, so a symlink to
+# a shared data directory is ignored as well as a real directory.
+/data
+/phase1_data
+/phase2_data
+*.partial.h5
+# Base-policy checkpoints (.pt binaries), copied in by hand -- see README.md.
+/taskspace_physx
+/newton_sparr
+
+# Scratch output from the analysis tools.
+/_viz*
+/reports

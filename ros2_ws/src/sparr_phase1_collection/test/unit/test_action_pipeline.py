@@ -218,6 +218,26 @@ def test_from_policy_spec_uses_yaml_derived_training_action_clip():
     assert config.action_clip == 0.8
 
 
+def test_from_policy_spec_applies_action_scale_multiplier():
+    spec = SimpleNamespace(
+        position_scale=(0.025, 0.025, 0.025),
+        orientation_scale=(0.02, 0.02, 0.04),
+        training_action_clip=1.0,
+    )
+
+    assert ActionPipelineConfig.from_policy_spec(spec).position_scale == (0.025,) * 3
+    config = ActionPipelineConfig.from_policy_spec(spec, scale_multiplier=0.1)
+    np.testing.assert_allclose(config.position_scale, (0.0025,) * 3)
+    np.testing.assert_allclose(config.orientation_scale, (0.002, 0.002, 0.004))
+    assert config.action_clip == 1.0
+    for bad in (0.0, -1.0, float("nan"), float("inf")):
+        try:
+            ActionPipelineConfig.from_policy_spec(spec, scale_multiplier=bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"multiplier {bad} accepted")
+
+
 def _residual_fixture():
     config = ActionPipelineConfig(
         position_scale=(0.004, 0.004, 0.004),

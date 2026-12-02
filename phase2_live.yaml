@@ -28,12 +28,63 @@ residual:
     max_repeats: 5                # replays of one attempt before moving on
     promote_on_success: true      # promote the success that ends a replay
 
+  # Optional: raise randomization in steps as the policy earns it. A level is a
+  # point on every ramp at once, evenly spaced from start to end; it advances
+  # when the success rate over `window` attempts reaches the threshold, then
+  # the window restarts. Difficulty never goes down. The ranges replace the
+  # matching randomization ranges in phase1_live.yaml while it runs.
+  curriculum:
+    enabled: false
+    levels: 5
+    success_rate_threshold: 0.8
+    window: 20
+    params:                              # [start, end] half-ranges, metres
+      start_xy_half_range_m: [0.006, 0.01]
+      socket_obs_xy_half_range_m: [0.001, 0.002]
+
+  # Optional: expand the successful episodes (demonstrations and live
+  # successes) while the learner trains. Each augmented step keeps the action
+  # that was commanded: new base mean + new residual == old composed action
+  # (the residual is not clipped). Augmented data fills a third buffer that
+  # supplies batch_fraction of every batch, taken out of the demo share, and is
+  # saved to <run>/augmented/*.pkl marked data_source: augmented.
+  # The same settings drive the offline form: `session.sh augment`.
+  augmentation:
+    vision:              # copies of demo episodes with augmented camera images
+      enabled: true
+      samples_per_source: 9
+      per_episode: false # one lighting/camera change per episode, not per frame
+      shift_px: 4
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.2
+      hue: 0.02
+    offset:              # base mean += d, residual -= d, |d| <= max_offset
+      enabled: false
+      max_offset: 0.15    # normalized units; one value or six
+      per_step: true     # false: one offset per episode
+      samples_per_source: 9
+      unit: episode      # or transition
+    socket_noise:        # re-run the base policy with a noisier socket pose
+      enabled: false
+      xy_half_range_m: [0.002, 0.002]
+      z_half_range_m: 0.0
+      yaw_half_range_rad: 0.0
+      mode: add          # add to the collected noise, or replace it
+      samples_per_source: 9
+      unit: episode
+    batch_fraction: 0.25
+    buffer_capacity: 100000
+    max_transitions: 0   # stop generating after this many; 0 never stops
+    save: true
+
   runtime:
     # active: add the residual to the base action. shadow: record it only.
     mode: active
 
     # Scale applied to the residual before it is added to the base mean.
-    action_scale: 0.5
+    # action_scale: 0.5
+    action_scale: 0.75
 
     # false: sample the residual (training). true: use its mean.
     deterministic: false
@@ -61,5 +112,209 @@ residual:
     # length. Seed lengths are printed by `session.sh demos`.
     promote_episodes: true
     promotion_seed_lengths:
-      [40, 41, 41, 41, 41, 41, 41, 41, 42, 42, 42, 42, 42, 43, 43, 43, 43, 44,
-       44, 44, 44, 44, 44, 45, 45, 45, 46, 46, 46, 47, 49]
+      # [36, 36, 36, 36, 36, 36, 37, 37, 37, 37, 37, 37, 37, 38, 38, 39, 39, 39, 39, 39, 39, 40, 40, 40, 41, 41, 45]
+      [38, 38, 38, 39, 39, 39, 39, 39, 40, 41, 41, 41, 41, 42, 42, 42, 42, 43, 43, 44, 44, 44, 47, 47, 49, 49, 50, 52, 53, 53]
+
+# Optional: fine-tune the base policy itself with RL instead of training a
+# residual (no residual anywhere; Phase 1 is unchanged). The actor is the base
+# policy from phase1_live.yaml, state only, initialised from its checkpoint;
+# the robot runs the updated weights. The critic is the residual's: the
+# cameras in residual.image_keys and the residual.state_terms vector.
+# Re-run `session.sh demos` after enabling it. residual.runtime still supplies
+# the learner connection, promotion and params_path; augmentation does not apply.
+base_finetune:
+  enabled: false
+  actor_learning_rate: 1.0e-4
+  critic_learning_rate: 3.0e-4
+  critic_warmup_steps: 5000     # critic-only steps before the actor moves
+
+# Optional: image augmentation of every training batch in the learner
+# (observations and next observations drawn independently, as in DrQ/RAD).
+# Off: serl's default 4 px random shift. Each operation is off at 0.
+vision_augmentation:
+  enabled: false
+  shift_px: 4             # random translation, pixels (the most effective one)
+  brightness: 0.2         # x U(1-b, 1+b)
+  contrast: 0.2
+  saturation: 0.2
+  hue: 0.02               # fraction of a full turn
+  noise_std: 0.0          # Gaussian, 0-255 units
+  cutout_prob: 0.0        # chance of a random-colour square ...
+  cutout_frac: 0.25       # ... this fraction of the image wide
+  photometric_prob: 0.8   # share of images that get the photometric changes
+
+# Optional: per-step penalties added to the 0/1 success reward, applied in the
+# learner to every transition (no re-export needed to change them). Keep the
+# per-episode total well below 1. Weight 0 = off.
+reward_shaping:
+  force_weight: 0.0            # ((|F| - threshold) / scale)^2 above the threshold
+  force_threshold_n: 20.0
+  force_scale_n: 50.0
+  torque_weight: 0.0
+  torque_threshold_nm: 2.0
+  torque_scale_nm: 5.0
+  action_magnitude_weight: 0.0 # mean(a^2) of the composed, clipped action
+  action_rate_weight: 0.0      # mean((a_t - a_t-1)^2): step-to-step chatter
+  eef_velocity_weight: 0.0     # |flange step|^2, mm
+  eef_acceleration_weight: 0.0 # |p_t+1 - 2 p_t + p_t-1|^2, mm: jerkiness
+  max_penalty_per_step: 0.5
+
+# Optional: automated interventions during a rollout -- HIL-SERL with the human
+# replaced. When a detector says the rollout is failing (or confidently predicts
+# it will), the policy is paused, a recovery method acts instead, and the policy
+# resumes (unless the method finished the insertion). Recovery steps are
+# recorded and flagged (HDF5 labels/extra/intervention*, transition
+# infos["intervention"]) and, as in HIL-SERL, go to the learner and its demo
+# buffer. The library the methods draw on is built from training runs:
+#   docker/phase2/session.sh interventions build <recordings...>
+interventions:
+  enabled: false
+  # Gate: automatic recoveries start only once the policy succeeds (unassisted)
+  # at least min_success_rate of the last success_rate_trials counted trials
+  # (not retry replays, not failure-curriculum-steered); then they stay on for
+  # the session. 0 = no gate. ~/request_intervention works either way.
+  min_success_rate: 0.6         # e.g. 0.6
+  success_rate_trials: 20
+  # When (any one firing starts a recovery):
+  #   service          only /sparr_phase1/request_intervention (always available)
+  #   contact_force    |F| at the TCP > contact_force_n for contact_force_steps ticks
+  #   stall            in contact stall_steps ticks without going stall_progress_m
+  #                    deeper: resting on the rim or jammed (87% of failures)
+  #   predictor        the library's early-failure model, a few ticks into a
+  #                    contact, at a threshold chosen for high precision
+  #   python:module:function   function(context) returns true / a reason
+  detector: stall # or a list, e.g. [stall, predictor]
+  contact_force_n: 60.0
+  contact_force_steps: 5
+  stall_contact_n: 5.0          # |F - F at rollout start| that counts as contact
+  stall_steps: 30               # recorded failures: all caught, ~99 ticks early;
+                                # 1.5% of successes interrupted (20 ticks: 3.2%)
+  stall_progress_m: 0.001
+  # predictor_threshold: 0.9    # unset: the threshold the library was built with
+  # How:
+  #   retract_resume   lift clear, go to good_state, settle, the policy resumes
+  #   replay           lift clear, go to a successful trial's pre-contact state and
+  #                    replay its commanded trajectory (finishes the insertion)
+  #   waypoints        lift clear, above the calibrated hole centre, down to the
+  #                    successes' approach height, insert slowly
+  #   agent            a planner proposes waypoints from the successful
+  #                    trajectories and the situation; failed attempts are fed
+  #                    back for a new plan (see agent: below)
+  method: retract_resume
+  library_path: "data/interventions/library_phase1_1mm_clean.npz"              # e.g. data/interventions/library.npz
+  library_runs: []              # only these runs (recording names or parts of them)
+  learn_online: true            # add this session's own unassisted successes
+  lead_steps: 5                 # good pre-contact state: ticks before first contact
+  # retract_resume (good_state: library) and replay use the known good
+  # pre-contact state CLOSEST to the current state -- laterally relative to the
+  # hole, and in orientation -- only within these thresholds, and only if at
+  # least match_min_support successful trials had one that close. Otherwise:
+  # the trial's start pose. These defaults match 87% of recorded failures.
+  match_max_lateral_m: 0.0015
+  match_max_angle_deg: 3.0
+  match_min_support: 2
+  match_arrival_m: 0.0005       # be this close to it before handing over
+  # start_pose | topic (latest PoseStamped on good_state_topic) | library
+  # (a good pre-contact state of a successful trial) | python:module:function
+  good_state: library
+  # Whose successful trajectories give good states (and waypoints' template,
+  # replay, the agent's examples): any | phase1 (base-policy recordings only,
+  # never this session's residual successes). Needs a library built after runs
+  # were tagged with their phase; the hole calibration still uses every run.
+  good_state_source: phase1
+  good_state_topic: /sparr/intervention/good_pose
+  good_state_frame: flange      # flange | tcp
+  pause_steps: 3
+  retract_m: 0.03
+  level_before_retract: true
+  position_tolerance_m: 0.001
+  orientation_tolerance_deg: 0.5
+  settle_steps: 5
+  action_limit: 1.0             # recovery moves within the policy's action range
+  insert_action_limit: 0.5      # ... and inserts at most this fast
+  insert_depth_margin_m: 0.002  # insert to this far below the seated height
+  approach_clearance_m: 0.01    # hover this far above the approach point first
+  replay_max_deviation_m: 0.002 # abandon a replay this far off the recorded path
+  max_steps: 300                # a recovery moving longer rejects the trial
+  max_per_trial: 3
+  reset_policy_on_resume: true
+  # After a recovery: residual (as usual) | base_stochastic (the base policy's
+  # stochastic sample alone, no residual, for the rest of the trial; recorded
+  # as intervention phase "base" -- add base to learner_exclude_phases to keep
+  # those steps from the learner).
+  resume_policy: base_stochastic
+  agent:
+    # heuristic: local, deterministic -- the hole centre, then a widening search.
+    # claude: asks Claude for each plan. OPT-IN: sends the state and a library
+    #   summary (numbers only, no images) to the Anthropic API; needs
+    #   'pip install anthropic' and ANTHROPIC_API_KEY (or 'ant auth login').
+    # python:module:function: your own planner, func(request) -> plan dict.
+    backend: heuristic
+    max_plans: 4                # plans per intervention
+    search_step_m: 0.001        # heuristic search spacing
+    max_offset_m: 0.006         # plans further than this from the hole are rejected
+    max_waypoints: 8
+    plan_timeout_s: 30.0        # the arm holds meanwhile; then the heuristic plans
+    model: claude-opus-5-5
+    effort: medium              # low | medium | high | xhigh | max
+    max_tokens: 16000
+    trajectories: 3             # successful trajectories shown to the planner
+  # Data (HIL-SERL): retry and curriculum count only unassisted successes.
+  send_to_learner: true         # false: train on the policy segments only
+  learner_exclude_phases: [plan] # never sent: the arm waiting for a plan
+  demo_buffer: success          # intervention steps also as demos: never | success | always
+  promote_recovered: false
+
+# Optional: steer the randomization toward the policy's failures. Every
+# replan_every trials, the last `window` trials are classified (rim_stall,
+# jam, no_contact, runaway) and each failure mode is checked for a region of
+# the randomization it concentrates in: the start offset's or the socket-pose
+# noise's direction (8 sectors, world frame) or size (thirds), or z / roll /
+# pitch / yaw when those are randomized. Later trials are drawn inside the
+# blamed regions (focus); a mode no region explains gets its probe below.
+# baseline_fraction of trials stay nominal: their success rate is the honest
+# one, and the ramp curriculum and the retry gate count only them. A region
+# already focused on stays until it is no longer worse (min_confidence without
+# the correction). Off in evaluation.
+# Try it on recordings first: docker/phase2/session.sh curriculum <rec.h5>
+failure_curriculum:
+  enabled: false
+  # regions: blame regions of the randomization and focus on them.
+  # continuous: a smooth failure density -- every trial leaves a bump around its
+  # offsets (failures raise it, successes lower it) and non-nominal trials are
+  # drawn from it. See `continuous:` below.
+  method: continuous
+  window: 30                    # the last N trials analysed (replays excluded)
+  replan_every: 5
+  min_trials: 20                # all nominal until the window holds this many
+  min_failures: 3               # a mode is acted on once it occurs this often
+  baseline_fraction: 0.25
+  max_experiments: 3
+  # Gate: all trials nominal until min_success_rate of the last
+  # success_rate_trials nominal trials succeed; then on for the rest of the
+  # session (a restarted session waits again). 0 = no gate.
+  min_success_rate: 0.6
+  success_rate_trials: 20
+  min_region_trials: 3
+  min_lift: 0.1                 # region's failure rate - elsewhere's, at least
+  min_confidence: 0.95          # for all regions tested together (Bonferroni)
+  direction_sectors: 8
+  min_direction_fraction: 0.2  # smaller offsets have no direction
+  contact_force_n: 5.0
+  min_calibration_successes: 5  # hole/seat from the session's own successes
+  # For a mode no region explains: widen these half-ranges for its trials
+  # (never narrows). Only add what the base policy can plausibly handle.
+  probes: {}
+  #  jam:
+  #    start: {roll_half_range_rad: 0.009, pitch_half_range_rad: 0.009}
+  #  rim_stall:
+  #    socket: {xy_half_range_m: [0.002, 0.002]}
+  planner: heuristic            # or python:module:function(analysis, config) -> Plan
+  seed: 0
+  # method: continuous only (window, min_trials, baseline_fraction, seed apply too).
+  continuous:
+    bandwidth: auto             # bump width per window by leave-one-out, or a fraction
+                                # of the half-range (e.g. 0.3) to always use bumps
+    prior_trials: 1.0           # each offset starts with 1 trial's worth of the window's rate
+    sharpness: 3.0              # draws proportional to failure probability ** sharpness
+    min_gain: 0.5               # auto: nats a bump map must beat a flat one by

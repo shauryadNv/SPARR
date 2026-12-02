@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, Optional, Sequence
+from typing import Any, Optional, Sequence
 
 
 class ReplayError(RuntimeError):
@@ -56,6 +56,16 @@ def split_episodes(transitions: Sequence[dict[str, Any]]) -> list[Episode]:
             )
             current = []
     return episodes
+
+
+def episode_succeeded(terminal: dict[str, Any]) -> bool:
+    """Public alias: the single definition of "did this episode succeed".
+
+    Shared with the live outcome-routing store in ``buffers.py`` so the offline
+    and online paths cannot drift on a predicate that decides which buffer an
+    episode lands in.
+    """
+    return _succeeded(terminal)
 
 
 def _succeeded(terminal: dict[str, Any]) -> bool:
@@ -237,6 +247,7 @@ class ReplayDriver:
 
 __all__ = [
     "ArrivalSchedule",
+    "episode_succeeded",
     "Episode",
     "ReplayDriver",
     "ReplayError",

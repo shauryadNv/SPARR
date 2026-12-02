@@ -60,10 +60,12 @@ def make_residual_agent(
     discount: float = 0.97,
     reward_bias: float = 0.0,
     target_entropy: Optional[float] = None,
+    vision: Any = None,
 ) -> Any:
     """Build the residual SAC agent for a given observation layout.
 
-    ``encoder_type="resnet"`` is rejected: serl_launcher's ``ResNetEncoder``
+    ``vision`` replaces serl's batch augmentation (a 4 px random shift) when
+    enabled. ``encoder_type="resnet"`` is rejected: serl_launcher's ``ResNetEncoder``
     does not accept the ``encode`` keyword ``EncodingWrapper`` passes.
     """
     if encoder_type == "resnet":
@@ -82,8 +84,10 @@ def make_residual_agent(
     for key in spec.image_keys:
         sample_obs[key] = np.zeros((1, image_size, image_size, 3), np.uint8)
 
+    from .vision_augment import with_online_augmentation
+
     with resnet10_pickle_compat():
-        return make_sac_pixel_agent(
+        agent = make_sac_pixel_agent(
             seed,
             sample_obs,
             np.zeros((6,), np.float32),
@@ -93,6 +97,8 @@ def make_residual_agent(
             reward_bias=reward_bias,
             target_entropy=target_entropy,
         )
+    # ``vision`` (an OnlineVisionAugmentation) replaces serl's 4 px random crop.
+    return with_online_augmentation(agent, spec.image_keys, vision)
 
 
 def save_actor_params(agent: Any, path: str | Path) -> Path:

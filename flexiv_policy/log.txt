@@ -1,0 +1,123 @@
+[INFO]: Node context initialized: DisplayPortTaskSpace
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method linear but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[INFO]: Adding 2 state outputs: ['actor_state_0', 'actor_state_1']
+[DEBUG]: Rewrote 1 tensor-method call_function node(s) to call_method: ['unflatten']
+[DEBUG]: Compiled graph module for DisplayPortTaskSpace:
+graph():
+    %eef_pos : [num_users=1] = placeholder[target=eef_pos]
+    %eef_rot_6d : [num_users=1] = placeholder[target=eef_rot_6d]
+    %socket_kp_pos : [num_users=1] = placeholder[target=socket_kp_pos]
+    %socket_kp_rot_6d : [num_users=1] = placeholder[target=socket_kp_rot_6d]
+    %cat : [num_users=1] = call_function[target=torch.cat](args = ([%eef_pos, %eef_rot_6d, %socket_kp_pos, %socket_kp_rot_6d],), kwargs = {dim: -1})
+    %actor_state_0 : [num_users=1] = placeholder[target=actor_state_0]
+    %actor_state_1 : [num_users=1] = placeholder[target=actor_state_1]
+    %cat_1 : [num_users=1] = call_function[target=torch.cat](args = ([%cat],), kwargs = {dim: -1})
+    %_tensor_constant0 : [num_users=1] = get_attr[target=_tensor_constant0]
+    %sub : [num_users=1] = call_function[target=torch.sub](args = (%cat_1, %_tensor_constant0), kwargs = {})
+    %_tensor_constant1 : [num_users=1] = get_attr[target=_tensor_constant1]
+    %div : [num_users=1] = call_function[target=torch.div](args = (%sub, %_tensor_constant1), kwargs = {})
+    %unsqueeze : [num_users=1] = call_function[target=torch.unsqueeze](args = (%div, 0), kwargs = {})
+    %_tensor_constant2 : [num_users=1] = get_attr[target=_tensor_constant2]
+    %_tensor_constant3 : [num_users=1] = get_attr[target=_tensor_constant3]
+    %_tensor_constant4 : [num_users=1] = get_attr[target=_tensor_constant4]
+    %_tensor_constant5 : [num_users=1] = get_attr[target=_tensor_constant5]
+    %_tensor_constant6 : [num_users=1] = get_attr[target=_tensor_constant6]
+    %_tensor_constant7 : [num_users=1] = get_attr[target=_tensor_constant7]
+    %_tensor_constant8 : [num_users=1] = get_attr[target=_tensor_constant8]
+    %_tensor_constant9 : [num_users=1] = get_attr[target=_tensor_constant9]
+    %lstm : [num_users=3] = call_function[target=torch.lstm](args = (%unsqueeze, (%actor_state_0, %actor_state_1), [%_tensor_constant2, %_tensor_constant3, %_tensor_constant4, %_tensor_constant5, %_tensor_constant6, %_tensor_constant7, %_tensor_constant8, %_tensor_constant9], True, 2, 0.0, False, False, False), kwargs = {})
+    %getitem : [num_users=1] = call_function[target=operator.getitem](args = (%lstm, 0), kwargs = {})
+    %getitem_1 : [num_users=1] = call_function[target=operator.getitem](args = (%lstm, 1), kwargs = {})
+    %getitem_2 : [num_users=1] = call_function[target=operator.getitem](args = (%lstm, 2), kwargs = {})
+    %squeeze : [num_users=1] = call_function[target=torch.squeeze](args = (%getitem, 0), kwargs = {})
+    %_tensor_constant10 : [num_users=1] = get_attr[target=_tensor_constant10]
+    %_tensor_constant11 : [num_users=1] = get_attr[target=_tensor_constant11]
+    %linear : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%squeeze, %_tensor_constant10, %_tensor_constant11), kwargs = {})
+    %elu : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%linear,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant12 : [num_users=1] = get_attr[target=_tensor_constant12]
+    %_tensor_constant13 : [num_users=1] = get_attr[target=_tensor_constant13]
+    %linear_1 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%elu, %_tensor_constant12, %_tensor_constant13), kwargs = {})
+    %elu_1 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%linear_1,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant14 : [num_users=1] = get_attr[target=_tensor_constant14]
+    %_tensor_constant15 : [num_users=1] = get_attr[target=_tensor_constant15]
+    %linear_2 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%elu_1, %_tensor_constant14, %_tensor_constant15), kwargs = {})
+    %elu_2 : [num_users=1] = call_function[target=torch.nn.functional.elu](args = (%linear_2,), kwargs = {alpha: 1.0, inplace: False})
+    %_tensor_constant16 : [num_users=1] = get_attr[target=_tensor_constant16]
+    %_tensor_constant17 : [num_users=1] = get_attr[target=_tensor_constant17]
+    %linear_3 : [num_users=1] = call_function[target=torch._C._nn.linear](args = (%elu_2, %_tensor_constant16, %_tensor_constant17), kwargs = {})
+    %unflatten : [num_users=1] = call_method[target=unflatten](args = (%linear_3, -1, [2, 6]), kwargs = {})
+    %getitem_3 : [num_users=1] = call_function[target=operator.getitem](args = (%unflatten, (Ellipsis, 0, slice(None, None, None))), kwargs = {})
+    %clamp : [num_users=1] = call_function[target=torch.clamp](args = (%getitem_3, -1.0, 1.0), kwargs = {})
+    %_tensor_constant18 : [num_users=1] = get_attr[target=_tensor_constant18]
+    %mul : [num_users=1] = call_function[target=torch.mul](args = (%clamp, %_tensor_constant18), kwargs = {})
+    return (mul, getitem_1, getitem_2)
+[DEBUG]: Graph module inputs: ['eef_pos', 'eef_rot_6d', 'socket_kp_pos', 'socket_kp_rot_6d', 'actor_state_0', 'actor_state_1']
+[DEBUG]: Graph module outputs: ['arm_action', 'actor_state_0', 'actor_state_1']
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method dim but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[DEBUG]: while tracing for DisplayPortTaskSpace detected method_descriptor or builtin_function_or_method size but failed to find equivalent torch function. downstream _rewrite_method_descriptors should handle this by converting to call_method
+[SECTION]: Discovered 1 nodes
+
+[SECTION]: Compiling DisplayPortTaskSpace
+
+[INFO]: [DisplayPortTaskSpace] Renaming overlapping ONNX input/output names: ['actor_state_0', 'actor_state_1']
+[DEBUG]: changing input name from actor_state_0 to actor_state_0_in for model DisplayPortTaskSpace
+[DEBUG]: changing output name from actor_state_0 to actor_state_0_out for model DisplayPortTaskSpace
+[DEBUG]: changing input name from actor_state_1 to actor_state_1_in for model DisplayPortTaskSpace
+[DEBUG]: changing output name from actor_state_1 to actor_state_1_out for model DisplayPortTaskSpace
+[INFO]: Success
+
+[SECTION]: Processing Node Connections Using Tagged Values
+
+[INFO]: Found feedback connection: DisplayPortTaskSpace/actor_state_0_out  -> DisplayPortTaskSpace/actor_state_0_in
+[INFO]: Found feedback connection: DisplayPortTaskSpace/actor_state_1_out  -> DisplayPortTaskSpace/actor_state_1_in
+[SECTION]: Discovering graph inputs and outputs
+
+[INFO]: Discovered 4 graph inputs
+[INFO]: Discovered 1 graph outputs
+[SECTION]: Validating connection compatibility
+
+[INFO]: Saving feedback initial values to /out/_leapp_out/uncalib_none_g4_m950/DisplayPortTaskSpace/DisplayPortTaskSpace_initial_values.safetensors
+[SECTION]: Saving 1 models to /out/_leapp_out/uncalib_none_g4_m950/DisplayPortTaskSpace
+
+[INFO]: Saving DisplayPortTaskSpace
+[INFO]: Success
+
+[SECTION]: Compiling graph parameters for 1 nodes
+
+[INFO]: Compiling parameters for DisplayPortTaskSpace
+[SECTION]: Graph Statistics
+
+[INFO]: - Computation nodes: 1
+[INFO]: - Dangling inputs: 4
+[INFO]: - Dangling outputs: 1
+[INFO]: - Internal connections: 2
+[INFO]: - Total edges: 7
+[SYSTEM]: LEAPP export artifacts saved:
+Export directory: /out/_leapp_out/uncalib_none_g4_m950/DisplayPortTaskSpace
+Graph YAML: /out/_leapp_out/uncalib_none_g4_m950/DisplayPortTaskSpace/DisplayPortTaskSpace.yaml
+Models:
+- DisplayPortTaskSpace: /out/_leapp_out/uncalib_none_g4_m950/DisplayPortTaskSpace/DisplayPortTaskSpace.onnx
+[SECTION]: Validating 1 models
+
+[INFO]: Validating DisplayPortTaskSpace...
+[WARNING]: CUDA execution provider not available. Falling back to CPU.
+[INFO]:   [PASS] DisplayPortTaskSpace passed validation (5 examples)
+[SECTION]: Validation Summary
+
+[INFO]:   Passed: 1/1

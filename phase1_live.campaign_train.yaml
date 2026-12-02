@@ -1,0 +1,147 @@
+# Generated from /home/nvidia/SPARR/phase1_live.yaml: reset pose preset from /home/nvidia/SPARR/data/phase1/1mm_noise_10mm_off_base_stochastic_clean_nov30_first30/sparr_phase1_20261130T192743_535189Z_first30.h5::trial_000001 (no teach needed).
+robot:
+  serial: Rizon4s-063459
+  command_topic: /cartesian_motion_controller/command
+  world_frame: world
+  policy_body: flange
+  controller_body: tcp
+  max_state_age_ms: 20.0
+policy:
+  checkpoint: physx/uncalib_none_g4_m950/model_950.pt
+  agent_yaml: physx/uncalib_none_g4_m950/params/agent.yaml
+  env_yaml: physx/uncalib_none_g4_m950/params/env.yaml
+  device: cuda:0
+  control_rate_hz: 15.0
+  action_scale_multiplier: 1.0
+  stochastic: true
+  torch_seed: 0
+  control_rate_mismatch_reason: deliberate 15 Hz experiment; position_scale doubled
+    to 0.00625 to hold commanded velocity constant. LSTM recurrent dynamics are uncompensated.
+socket:
+  opening_pose_world_xyzw:
+  - 0.47575
+  - 0.127
+  - 0.085
+  - 0.5
+  - 0.5
+  - 0.5
+  - -0.5
+  source: parameter
+randomization:
+  numpy_seed: 0
+  start:
+    xy_half_range_m:
+    - 0.01
+    - 0.01
+    z_half_range_m: 0.0
+    roll_half_range_rad: 0.0
+    pitch_half_range_rad: 0.0
+    yaw_half_range_rad: 0.0
+  socket_policy_observation:
+    xy_half_range_m:
+    - 0.001
+    - 0.001
+    z_half_range_m: 0.0
+    roll_half_range_rad: 0.0
+    pitch_half_range_rad: 0.0
+    yaw_half_range_rad: 0.0
+success:
+  metric: eef_keypoint_to_socket_keypoint_axis_tolerances
+  axis_tolerances_m:
+  - 0.008
+  - 0.008
+  - 0.039
+  distance_threshold_m: null
+  hold_steps: 3
+  post_success_steps: 15
+  require_operator_confirmation: true
+cameras:
+  wrist_1:
+    enabled: true
+    image_topic: /camera/camera/color/image_rect_raw
+    camera_info_topic: /camera/camera/color/camera_info
+    serial: 335122270518
+    frame_id: camera_color_optical_frame
+    extrinsics_file: null
+    encoding: rgb8
+    input_width: 848
+    input_height: 480
+    fps: 30.0
+    crop_xywh:
+    - 254
+    - 0
+    - 424
+    - 480
+    output_width: 256
+    output_height: 256
+    qos: reliable
+    max_age_ms: 120.0
+  wrist_2:
+    enabled: true
+    image_topic: /camera/wrist_2/color/image_rect_raw
+    camera_info_topic: /camera/wrist_2/color/camera_info
+    serial: 335122272630
+    frame_id: wrist_2_color_optical_frame
+    extrinsics_file: null
+    encoding: rgb8
+    input_width: 848
+    input_height: 480
+    fps: 30.0
+    crop_xywh:
+    - 170
+    - 0
+    - 424
+    - 480
+    output_width: 256
+    output_height: 256
+    qos: reliable
+    max_age_ms: 120.0
+recording:
+  output_directory: data/phase1/1_5mm_noise_10mm_off_base_stochastic_clean
+  target_successes: 500
+  trial_timeout_s: 10.0
+  writer_queue_size: 128
+  flush_every_steps: 1
+  image_compression: lzf
+  record_source_frames: true
+  preserve_all_attempts: true
+synchronization:
+  max_camera_pair_skew_ms: 35.0
+  camera_timestamp_source: global_time
+trial_control:
+  retraction_offset_world_m:
+  - 0.0
+  - 0.0
+  - 0.0
+  retraction_clearance_m: 0.03
+  level_before_retract: true
+  reposition_duration_s: 3.0
+  reposition_timeout_s: 5.0
+  settle_time_s: 1.0
+  input_hold_timeout_s: 1.0
+  position_tolerance_m: 0.0015
+  orientation_tolerance_rad: 0.001
+  stable_steps: 1
+  max_lateral_offset_m: 0.04
+  reset_flange_pose_world_xyzw:
+  - 0.4739372730255127
+  - 0.12981557846069336
+  - 0.34649381041526794
+  - 0.7023239095944993
+  - 0.7118372876839022
+  - 0.005338284622430761
+  - 0.0005518985531684483
+  flange_to_tcp_xyzw:
+  - 6.426265408698839e-09
+  - 1.268179616875642e-08
+  - 0.14999998662923708
+  - 0.0
+  - 0.0
+  - -1.474514954580286e-17
+  - 1.0
+runtime:
+  execution_mode: shadow
+  require_start_confirmation: true
+  publish_goal_pose: true
+  goal_pose_topic: /goal_pose
+  diagnostics_topic: /sparr/phase1/diagnostics

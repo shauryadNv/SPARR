@@ -33,6 +33,7 @@ reference rig uses two D405s; one or two cameras are supported).
 - [Phase 2: Train the Residual](#phase-2-train-the-residual)
 - [Inference: Run a Trained Residual](#inference-run-a-trained-residual)
 - [Offline Training from a Recorded Session](#offline-training-from-a-recorded-session)
+- [Optional Features](#optional-features)
 - [Monitoring and Analysis](#monitoring-and-analysis)
 - [Configuration Reference](#configuration-reference)
 - [Code Structure](#code-structure)
@@ -536,7 +537,7 @@ then teach and run trials as in Phase 1 (see [Running Trials](#running-trials)):
 
 then open **http://localhost:6006** (or `http://<robot-pc-ip>:6006` from another
 machine). Every run under `data/runs` appears by its folder name; each learner
-writes its logs to `<run>/tb`. Logged: losses, Q-values and temperature
+writes its logs to `<run>/<launch>/tb`. Logged: losses, Q-values and temperature
 (`train/`), buffer sizes and promotions (`buffer/`), per-episode success,
 rolling success rate and residual statistics (`episode/`), and a mark at each
 checkpoint (`checkpoint/`). If port 6006 is already in use, add `--port 6007`
@@ -554,9 +555,23 @@ minutes** on the robot. To stop:
 3. Export and evaluate checkpoints (below). The last one is not always the
    best, so evaluate a few.
 
-Robot recordings are saved under `data/runs/my_first_run/sessions/`. To resume
-a stopped run, keep the same `SPARR_PHASE2_RUNS` and add `--resume` to
-`learner`.
+Every `learner` start creates a new launch folder inside the run folder,
+named by its UTC start time, and points `current` at it:
+
+```
+data/runs/my_first_run/
+├── 20261113T180502Z/     # first launch: checkpoint_*, tb/, actor_params*.pkl, sessions/
+├── 20261114T091233Z/     # a later launch under the same run name
+└── current -> 20261114T091233Z
+```
+
+Reusing a run name therefore never overwrites an earlier launch. Robot
+recordings go to `data/runs/my_first_run/current/sessions/`, so start the
+learner before `collect`. To resume a stopped launch, keep the same
+`SPARR_PHASE2_RUNS` and add `--resume` to `learner`: it continues the
+`current` launch instead of starting a new one. Run folders made before this
+layout (checkpoints at the top level) are left as they are and still work
+with `export`, `eval` and `--resume`.
 
 **4. Pick checkpoints from the training logs.** Once Phase 2 is done, open
 TensorBoard (see [Watching training](#phase-2-train-the-residual) above) and find
@@ -569,11 +584,13 @@ steps (2,500 above), so take the ones at or just after each peak.
 **5. Export those checkpoints so the robot can load them:**
 
 ```bash
-./docker/phase2/session.sh export data/runs/my_first_run 22500,25000  # the steps you picked
+./docker/phase2/session.sh export data/runs/my_first_run 22500,25000  # the steps you picked (current launch)
 ./docker/phase2/session.sh export data/runs/my_first_run              # or every checkpoint
+./docker/phase2/session.sh export data/runs/my_first_run/20261113T180502Z   # an earlier launch
 ```
 
-This writes `data/runs/my_first_run/actor_params_step<N>.pkl`.
+This writes `actor_params_step<N>.pkl` into the launch folder, for example
+`data/runs/my_first_run/20261113T180502Z/actor_params_step25000.pkl`.
 
 > **NOTE:** The graph narrows down the candidates, but the robot decides.
 > Evaluate a few (see [Inference](#inference-run-a-trained-residual)) and keep
@@ -586,7 +603,7 @@ instead of `collect`:
 
 ```bash
 SPARR_ALLOW_LIVE=<robot.serial> ./docker/phase2/session.sh eval \
-    data/runs/my_first_run/actor_params_step25000.pkl
+    data/runs/my_first_run/20261113T180502Z/actor_params_step25000.pkl
 
 ./docker/phase2/session.sh teach
 ./docker/phase2/session.sh run 45 --yes       # 45 completed trials, unattended
@@ -595,8 +612,10 @@ SPARR_ALLOW_LIVE=<robot.serial> ./docker/phase2/session.sh eval \
 No yaml editing is needed. `eval` runs the residual deterministically, with no
 learner, no weight updates, no promotion and no retry, and reads the camera
 and state layout and `action_scale` the run was trained with from
-`data/runs/<run>/phase2_config.yaml`. Recordings go to
-`data/eval/<run>/actor_params_step25000/`.
+`phase2_config.yaml` in the launch folder. Recordings go to
+`data/eval/<run>/<launch>/actor_params_step25000/` (for a run from before
+launch folders, `data/eval/<run>/actor_params_step25000/`). A params path given
+through `current/` is recorded as the timestamped folder it pointed to.
 
 | Option | Effect |
 |---|---|
@@ -642,6 +661,514 @@ SPARR_DEMOS=data/demos.pkl SPARR_PHASE2_RUNS=data/runs/replay_test \
 | `schedule` | at the learner steps they arrived in the original run (needs `--replay-schedule-tb`); the most faithful |
 | `interval` | one every `--replay-every N` steps |
 | `all` | all at step 0; fastest, least like a live run |
+
+## Optional Features
+
+All of these are off by default and switched on in config or with a learner
+flag. They can be combined, except that `residual.augmentation` has no meaning
+with `base_finetune`.
+
+### Replaying successful trials on the robot
+
+To see how reproducible the collected data is, replay recorded successful
+trials open loop. Each one starts from its own recorded start pose and runs
+`repeats` times, commanding its recorded actions. No policy is loaded or run:
+the new recording's policy fields (mean, std, sample, LSTM state) are copied
+from the source trial, and everything else is recorded as usual. Sources can be
+Phase 1, Phase 2 or eval recordings; settings are in
+[`replay_live.yaml`](replay_live.yaml) (`repeats` is *n*).
+
+```bash
+# terminal 3, instead of `collect` (Phase 1 container)
+SPARR_ALLOW_LIVE=<serial> ./docker/phase1/session.sh replay data/phase1 --repeats 5
+# terminal 4
+./docker/phase1/session.sh run --yes
+```
+
+`--mode absolute` (default) commands the recorded flange targets verbatim;
+`--mode relative` applies the recorded actions to the current pose. Replays go
+to `data/replay/` and are never training data. When the plan is done, the
+session closes and prints each trial's success rate. The rates are also
+written beside the recording as `*.replay.json`.
+
+Between replays the arm normally retracts as in Phase 1 (level onto the socket
+axis, lift clear) and then moves to the next start pose. With `--reset reverse`
+(or `reset: reverse` in `replay_live.yaml`) it instead retraces the flange
+poses measured during the replay it just finished, last to first, at the
+recorded pace (`reverse_time_scale` slows it down), and then moves to the next
+start pose. Steps where the arm stood still are skipped. The plug leaves the
+socket along the path it went in by, which also undoes a jam. The first replay
+of a session uses the usual retraction, as does any replay where the arm is more
+than `reverse_max_start_distance_m` from where the previous one ended or where
+there is no path to retrace. A reverse that falls more than
+`max_target_distance_m` behind its path is stopped, and that attempt runs again.
+Each trial records which reset preceded it in `replay_reset_before`. The
+reverse itself is recorded in the trial that follows it, under `reset/`, one row
+per control tick, kept apart from the rollout's datasets so their step alignment
+is unchanged:
+`reset/observations/...` has the rollout's observation layout (robot state,
+cropped and source camera frames, task distances), and `reset/command/` holds
+`flange_target_world_xyzw` and `tcp_target_world_xyzw` (what was sent),
+`published` (false on a tick the robot-state guard held), `path_step` (position
+along the reversed path, in recorded steps) and `phase`. The trial attribute
+`reset_step_count` gives the number of rows. The move to the start pose and
+settling that follow are not recorded.
+
+```bash
+SPARR_ALLOW_LIVE=<serial> ./docker/phase1/session.sh replay data/phase1 --repeats 5 --reset reverse
+```
+
+### Recording free motion for dynamics models
+
+Random Cartesian motion with the plug in the gripper, well clear of the
+socket, through the same controller and at the same rate as the policy: every
+tick commands `measured flange pose (+) action * action_scale`, with random
+actions instead of a policy (`held` steps or `smooth` ramps, at action scales
+0.002 and 0.004). No cameras; settings are in
+[`free_motion_live.yaml`](free_motion_live.yaml).
+
+```bash
+./docker/phase1/session.sh robot                                     # terminal 1
+# jog the plug ~4 cm above the usual trial start (the run checks the clearance)
+SPARR_ALLOW_LIVE=<serial> ./docker/phase1/session.sh freemotion      # terminal 2
+```
+
+It prints the plan and asks before moving; `--yes` skips that, `--cycles N`
+changes the length (one cycle is 4 min), `--shadow` records without moving.
+The motion stays in a box around the start pose. Contact force, a target
+outside the box, or stale robot states stop the arm. Ctrl-C stops it where it
+is and closes the recording. Runs go to `data/free_motion/`, one `.h5` each
+plus a `.summary.json`. Each segment is a trial group with the Phase 1 robot,
+command and timing datasets, and `stream/` holds every RobotStates message
+(~1 kHz).
+
+### Augmenting successful demonstrations
+
+`residual.augmentation` in `phase2_live.yaml` expands successful episodes,
+from the demonstrations and from live successes, without changing the action
+that was commanded. Each augmented step gives the base policy a new mean and the
+residual whatever keeps `base + residual` equal to the old composed action (the
+residual is not clipped):
+
+| Augmentation | New base mean |
+|---|---|
+| `offset` | the old one plus a random offset (`max_offset`) |
+| `socket_noise` | the base policy re-run on the episode with extra socket-pose noise (`xy_half_range_m`), reaching harder perception settings than the ones collected in |
+
+During Phase 2 a background thread in the learner does this as data arrives;
+augmented data fills a third buffer that supplies `batch_fraction` of every
+batch (out of the demonstration half) and is saved to
+`<run>/augmented/*.pkl`, marked `data_source: augmented`. The offline form
+augments existing files:
+
+```bash
+./docker/phase2/session.sh augment data/demos.pkl --count 200 --kinds socket_noise -o data/augmented.pkl
+```
+
+`socket_noise` re-runs the base policy from `phase1_live.yaml` and refuses
+episodes it does not reproduce, such as data collected with a different
+checkpoint. Augmentation needs demonstrations exported by this version of
+`session.sh demos`.
+
+### Fine-tuning the base policy instead of a residual
+
+With `base_finetune.enabled: true`, Phase 2 trains the base policy itself with
+the same RL loop, and no residual is used anywhere. Phase 1 is unchanged. The
+actor is a JAX copy of the checkpoint's recurrent actor and stays state only
+(the policy's own input and its stored LSTM state). The critic is the
+residual's, unchanged: the cameras in `residual.image_keys` plus
+`residual.state_terms`. After each episode the robot loads the latest weights
+into its base policy. Re-export the demonstrations after switching modes,
+since the transitions differ:
+
+```bash
+./docker/phase2/session.sh demos           # base-policy transitions
+./docker/phase2/session.sh learner         # trains the base policy
+SPARR_ALLOW_LIVE=<serial> ./docker/phase2/session.sh collect live
+./docker/phase2/session.sh eval data/runs/<run>/actor_params_step<N>.pkl
+```
+
+Only the critic trains for the first `critic_warmup_steps` learner steps, so
+an untrained critic cannot pull the policy away from the checkpoint. Collection
+must be stochastic (`policy.stochastic: true`).
+
+### Vision augmentation
+
+Two independent options, both in `phase2_live.yaml`:
+
+- **Online** (`vision_augmentation`): every training batch in the learner,
+  observations and next observations drawn independently, as DrQ and RAD do.
+  When enabled it replaces serl's default 4-pixel random shift. Random shifts
+  are the most effective augmentation for sample-efficient visual RL. The
+  photometric operations (brightness, contrast, saturation, hue, noise,
+  cutout) mainly add robustness to lighting changes.
+- **Offline** (`residual.augmentation.vision`): augmented copies of whole demo
+  episodes, by default with one parameter draw per episode (a consistent
+  lighting or camera change). Copies are made in the background during
+  Phase 2 like the other augmentations, or ahead of time from Phase 1 data:
+
+  ```bash
+  ./docker/phase2/session.sh augment data/demos.pkl --kinds vision --count 60 -o data/demos_vision.pkl
+  ```
+
+Vision copies keep actions and rewards unchanged, so unlike `offset` and
+`socket_noise` they also work with `base_finetune` (the critic sees the
+cameras).
+
+### Reward shaping
+
+`reward_shaping` adds per-step penalties to the 0/1 success reward. Each term
+has its own weight (0 = off):
+
+| Term | Penalty |
+|---|---|
+| `force_weight`, `torque_weight` | `((‖F‖ - threshold) / scale)^2` above a free threshold, on the wrench the step led to |
+| `action_magnitude_weight` | `mean(a^2)` of the composed, clipped action (base + residual) |
+| `action_rate_weight` | `mean((a_t - a_{t-1})^2)`: punishes step-to-step chatter |
+| `eef_velocity_weight` | squared flange step, mm |
+| `eef_acceleration_weight` | `‖p_{t+1} - 2 p_t + p_{t-1}‖^2`, mm: jerkiness without punishing steady motion |
+
+Penalties are applied in the learner to every transition as it arrives
+(demos, live episodes, replay, augmented data), so changing a weight needs no
+re-export. Demos must be exported by this version of `session.sh demos`.
+Choose weights so an episode's total penalty stays well below the success
+reward of 1. The per-step total is capped at `max_penalty_per_step` (< 1).
+TensorBoard shows each term under `reward/`.
+
+### Automated interventions
+
+HIL-SERL with the human replaced. With `interventions.enabled`, when a detector
+says a Phase 2 rollout is failing, or confidently predicts that it will, the
+policy is paused and a recovery method acts instead. The method pauses, levels
+onto the socket axis and lifts clear (as the reset does), then either hands back
+to the policy from a good state or finishes the insertion itself. Everything it
+does is recorded as an intervention and, as in HIL-SERL, goes to the learner and
+its demo buffer. Off by default.
+
+**When** (`detector`, one name or a list; any one firing starts a recovery):
+
+| Detector | Fires when |
+|---|---|
+| `service` | `ros2 service call /sparr_phase1/request_intervention std_srvs/srv/Trigger` (always available when on) |
+| `contact_force` | \|F\| at the TCP stays above `contact_force_n` for `contact_force_steps` ticks (a jam) |
+| `stall` | in contact for `stall_steps` ticks without going `stall_progress_m` deeper: resting on the rim or jammed, the cause of 87% of recorded failures. On the recordings so far, the default 30 ticks catches every failure ~99 ticks early and would interrupt 1.5% of successes |
+| `predictor` | the library's early-failure model, `contact_steps` ticks into a contact (landing offset from the hole, depth, force). Its threshold is chosen out of fold for a target precision, so it only fires when confident |
+| `python:module:function` | `function(context)` returns true or a reason. The context has the step, the record, the flange and TCP poses, the targets, and the trial's trace |
+
+**How** (`method`):
+
+| Method | Recovery | Hands back to the policy? |
+|---|---|---|
+| `retract_resume` | to `good_state`: `start_pose`, `topic`, `python:module:function`, or `library` (the closest known good pre-contact state, see below) | yes, LSTM reset |
+| `replay` | to the closest known good pre-contact state, then replays the commanded trajectory of the successful trial it came from | only if the arm leaves the recorded path by more than `replay_max_deviation_m` |
+| `waypoints` | above the calibrated hole centre, down to the approach height successes used, then a slow insertion (`insert_action_limit`) | only if the insertion stalls |
+| `agent` | a planner proposes waypoints from the successful trajectories and the situation; a failed attempt is lifted clear and fed back for a new plan (up to `agent.max_plans`) | when out of plans, or the planner gives up |
+
+**Closest known good state.** A known good pre-contact state is where a
+successful trial's arm was `lead_steps` ticks before its first contact.
+`retract_resume` (with `good_state: library`) and `replay` use the one closest
+to the current state, measured laterally relative to the hole and in
+orientation (height is not compared: the arm is lifted to it). It must be within
+`match_max_lateral_m` and `match_max_angle_deg`, and at least
+`match_min_support` successful trials must have a state that close. If not, the
+match is not trusted and the arm goes to the trial's start pose instead; the
+log records the closest distance found. On the recordings so far the defaults
+(1 mm, 3°, 3 trials) give 87% of failures a confident match; orientation is the
+usual reason one is refused. The arm must reach the matched state to within
+`match_arrival_m` (0.5 mm), checked again after settling, before the policy or
+the replay takes over.
+
+Agent planners (`agent.backend`):
+
+- `heuristic`: local and deterministic. It tries the hole centre first, then a
+  widening search around it.
+- `claude`: asks Claude (`agent.model`) for each plan as structured output. This
+  is opt-in because the request leaves the machine. It contains numbers only:
+  poses, forces, earlier attempts, and the library summary (no images). It needs
+  `pip install anthropic` and `ANTHROPIC_API_KEY` (or `ant auth login`).
+- `python:module:function`: your own `function(request) -> plan`.
+
+Every plan is checked against hard limits before the arm moves (distance from
+the hole, height, number of waypoints). A planner that fails, times out
+(`plan_timeout_s`; the arm holds meanwhile) or returns an invalid plan is
+replaced by the heuristic for that attempt. The reason is logged.
+
+**The library** is what the methods draw on, mined from training runs:
+
+```bash
+docker/phase2/session.sh interventions build data/phase1 data/runs/latest/sessions \
+    --out data/interventions/library.npz
+docker/phase2/session.sh interventions show data/interventions/library.npz
+```
+
+The builder works one recording (training run) at a time and never modifies a
+recording:
+
+1. It calibrates where the hole is from the run's own successes (the median
+   final tip position) and how high the rim is from its stalled failures.
+2. It drops "successes" that did not end seated in the hole. The success
+   check's lateral tolerance lets some through beside the socket.
+3. For each remaining success it keeps the trajectory relative to the socket
+   keypoint, the commanded targets, and the step of first contact.
+
+It also fits the early-failure predictor and reports what the `stall` detector
+would have caught. Replays, merged copies and trials that already had an
+intervention are skipped. At run time the library is mapped onto today's socket
+relative to the hole: today's calibration comes from this session's own
+successes once there are three, otherwise from the most recent calibrated run.
+Runs recorded with other keypoint offsets are left out. With `learn_online`
+(default), the session's unassisted successes join the library as they happen,
+so `good_state: library`, `replay` and `waypoints` work in a session that
+started with an empty library once it has a few successes.
+
+**What is recorded:**
+
+| Where | Flag |
+|---|---|
+| HDF5, per action | `labels/extra/intervention`, `intervention_phase` (1 pause, 2 retract, 3 move, 4 settle, 5 replay, 6 insert, 7 plan), `intervention_index` |
+| HDF5, per trial | `interventions`, `intervention_log` (reason, method, plan, outcome, failures, the agent's plans), `intervention_assisted`, `intervention_method` |
+| Learner transitions | `infos["intervention"]`, plus the phase and index |
+| Learner metrics | `episode/interventions`, `episode/intervention_assisted`, `episode/succeeded_unassisted` |
+
+**Training data (HIL-SERL):**
+
+- Recovery is commanded as normalized actions through the normal pipeline,
+  within the action limits, so every step is a valid transition. Its label is
+  the commanded action minus the base mean, like any other step.
+- With `demo_buffer: success` (the default), a successful episode's intervention
+  transitions also go to the demo buffer. The alternatives are `always` and
+  `never`.
+- Steps in `learner_exclude_phases` are never sent. By default that is `plan`,
+  where the arm waits for a planner. The episode is split around them.
+- With `send_to_learner: false`, the learner gets only the policy's own
+  segments.
+- The retry policy and the curriculum count only unassisted successes. A trial
+  that needed a recovery is not a policy success, even when the recovery got the
+  plug in.
+
+During a recovery the lateral runaway guard is off, and recovery time does not
+count toward the trial timeout. The success check stays on only while a method
+inserts (phases `replay` and `insert`). A recovery that moves longer than
+`max_steps` rejects the trial. The base policy is still evaluated each tick, so
+the labels stay defined, but its action is not commanded.
+
+### Difficulty curriculum
+
+Start Phase 2 at an easy randomization and widen it as the policy succeeds.
+A level is a point on every ramp at once, evenly spaced from start to end
+(`[0.005, 0.015]` over 5 levels gives 5, 7.5, 10, 12.5 and 15 mm). The level
+goes up when the success rate over the last `window` attempts reaches
+`success_rate_threshold`; the window then restarts, so each level is judged on
+its own trials. Difficulty never goes down, and replays from `retry` do not
+count toward it. Set it under `residual.curriculum` in `phase2_live.yaml`:
+
+```yaml
+  curriculum:
+    enabled: true
+    levels: 5
+    success_rate_threshold: 0.8
+    window: 20
+    # [start, end] half-ranges in metres; these replace the matching
+    # randomization ranges in phase1_live.yaml while the curriculum runs
+    params:
+      start_xy_half_range_m: [0.006, 0.01]
+      socket_obs_xy_half_range_m: [0.001, 0.002]
+```
+
+Every trial records its level and the ranges actually used
+(`curriculum_level`, `active_start_xy_half_range_m`,
+`active_socket_obs_xy_half_range_m`). The session-level
+`metadata/collection_config` only shows the starting ranges.
+
+### Failure-mode curriculum
+
+The difficulty curriculum widens randomization when the policy succeeds. This
+one looks at how it fails, and sends later trials to where it fails. Every
+`replan_every` trials it analyses the last `window` trials:
+
+1. **Classify** each trial from the tool tip and force in the socket frame:
+   `rim_stall` (touched down beside the opening and never went below the rim),
+   `jam` (entered, did not seat), `no_contact`, or `runaway` (the lateral
+   guard). The hole centre, seat and rim come from the session's own
+   successes. Until it has 3, contact failures are not split. A trial that
+   needed an automated intervention counts as a failure, classified from the
+   part before it.
+2. **Attribute.** For each failure mode, compare its rate in each region of
+   the randomization with its rate in the rest of the window. Regions are the
+   start offset's or the socket-pose noise's direction (8 sectors, world
+   frame) or size (inner, middle and outer third of the draws), plus z, roll,
+   pitch and yaw where those are randomized. A region is blamed if it is at
+   least `min_lift` worse, with `min_confidence` for all regions tested together.
+   A region the running plan already focuses on is a single hypothesis being
+   re-checked, so it stays blamed at the plain `min_confidence`. Without that,
+   a window sliding by 5 trials drops and re-finds the same region from one
+   plan to the next.
+3. **Plan.** `baseline_fraction` of trials stay nominal. Phase 1's own draw is
+   unchanged, so their success rate is the honest one. The difficulty
+   curriculum and the retry gate count only them, though a failed focused trial
+   can still be replayed. The rest are drawn inside the blamed regions
+   (`focus:`, rejection sampling from the nominal distribution), weighted by
+   how many failures each explains. A mode that occurs often but that no region
+   explains gets its configured `probe:` instead: wider randomization for those
+   trials. Once focused trials start succeeding, the region stops standing out
+   and the next analysis drops it.
+
+**What counts as evidence.** Only the policy's own rollouts. A trial that
+needed an automated intervention counts as a failure, classified from the part
+before the intervention; the recovery's steps are never read. Retry replays of
+a failed attempt are classified but not counted, because their conditions were
+picked for having failed. Trials without a verdict (discarded, shut down) are
+dropped. The learner's augmented data (`residual.augmentation`,
+`sparr_phase2_augment`) never reaches the curriculum: it stays in the learner's
+buffer and `.pkl` files and never becomes a session trial. When analysing
+recordings, `sparr_phase2_curriculum analyze` also skips demo replays
+(`sparr_demo_replay`), whose commands are recorded or augmented rather than the
+policy's, and whose offsets, for an augmented demo, are the augmentation's. It
+skips shadow-mode trials too, and prints how many of each it skipped. Trials the
+curriculum steered are real rollouts and do count: that is how a focused
+region, or a part of the density below, drops back once the policy succeeds
+there.
+
+```yaml
+failure_curriculum:
+  enabled: true
+  window: 40            # the last N trials (replays of a failed attempt excluded)
+  replan_every: 5
+  baseline_fraction: 0.4
+  probes:               # optional; only what the base policy can plausibly handle
+    jam:
+      start: {roll_half_range_rad: 0.009, pitch_half_range_rad: 0.009}
+```
+
+Run the same analysis on recordings first, to see what it would have done:
+
+```bash
+docker/phase2/session.sh curriculum                     # the run's sessions
+docker/phase2/session.sh curriculum data/phase1/<dir> --window 60 --quiet
+```
+
+What it would have done on two recorded sessions (default settings; those
+trials were drawn nominally, so this shows the analysis, not the effect of
+focusing):
+
+- **Base policy, 30 Oct** (1.5 mm socket noise, 55 trials): from trial 20 it
+  focuses on the outer third of the socket noise. After 40 trials, 10 of 17
+  trials there had stalled on the rim, against 2 of 23 elsewhere. Near the end
+  it moves to starts offset in +x.
+- **Residual run, 27 Oct** (134 trials): nothing stands out for the first 50
+  (20-32% success). Its rim stalls miss by about (−1, −2) mm whatever the
+  randomization, a fixed socket-pose bias that no region explains. As the
+  residual learns it (success 42% to 80%, miss down to under 1 mm), the
+  remaining stalls concentrate at small start offsets (11 of 14 against 8 of
+  26), then at large socket noise (5 of 10 against 2 of 30). After trial 110
+  nothing stands out again.
+
+Simulated windows show what a window of 30 or 60 trials can detect. When
+failures are spread evenly, about 6% of windows blame some region anyway. A
+sector failing 80% of the time (10% elsewhere) is found in 46% of 30-trial
+windows and 92% of 60-trial ones. Each trial records `failure_curriculum_experiment`,
+the half-ranges it was drawn from, `failure_mode` and its detail. A trial that
+triggered a re-plan also records `failure_curriculum_replanned` (the analysis
+and the new plan). The curriculum is off in `eval`. `planner:
+python:module:function` replaces the heuristic planner: it gets the analysis
+and returns `{"experiments": [{"name", "region": {"source", "kind", "bin"} or
+"probe", "weight"}], "baseline_fraction"}`. A malformed plan, or an exception,
+falls back to the heuristic for that replan.
+
+#### Continuous failure density (`method: continuous`)
+
+Instead of blaming regions, each source of randomization (start offset,
+socket-pose noise) gets a smooth failure probability over its offsets. Every
+trial in the window leaves a Gaussian bump around its offsets, measured in units
+of the current half-ranges. At any offset, the failure probability is the
+bumps' share of failures. It starts from the window's failure rate `p`,
+weighted as `prior_trials` (`n0`) trials:
+
+    f(x) = (n0·p + Σ kᵢ(x)·failedᵢ) / (n0 + Σ kᵢ(x)),   kᵢ(x) = exp(−|x − xᵢ|² / 2h²)
+
+A failure raises `f` near it, a success lowers it, and both effects fade with
+distance. With no trials, or far from all of them, `f = p` everywhere, so the
+draw is the nominal one. `f` is a share of nearby outcomes, so drawing many
+trials in one place does not raise it there; only failing there does.
+`baseline_fraction` of trials stay nominal, as with regions. The rest draw
+each source's offset with probability proportional to nominal × `f`^`sharpness`,
+refit from the window after every trial. If both maps are flat, the trial
+runs nominal.
+
+`bandwidth: auto` picks the bump width `h` for each source every time. It
+predicts each trial's outcome from the others (leave-one-out) with widths from
+0.15 to 1 of the half-range, and with no bumps at all (flat). Bumps are used
+only if they predict at least `min_gain` nats better than flat; otherwise that
+source is drawn nominally. A number, e.g. `bandwidth: 0.3`, always uses bumps
+that wide.
+
+```yaml
+failure_curriculum:
+  enabled: true
+  method: continuous
+  continuous: {bandwidth: auto, prior_trials: 1, sharpness: 2, min_gain: 1}
+```
+
+Each density trial records `failure_curriculum_experiment: density` and
+`failure_curriculum_density_ratio`, how many times more often than nominal its
+start and socket offsets were drawn. Each re-plan logs, per source, the width,
+the range of `f`, where it peaks, and which regions now get more draws than
+nominal, e.g. `socket.distance=large 48% (nominal 32%)`. Probes and planner
+plugins apply only to `regions`. `analyze --method continuous` runs it on
+recordings.
+
+Against regions on simulated 40-trial windows (scripts and outputs in
+`data/analysis/curriculum/density_*`):
+
+| | regions | continuous (defaults) |
+|---|---|---|
+| Failures spread evenly | blames a region in ~6% of windows | steers in ~1/3, weakly (draws 0.12 from uniform in total variation, against 0.04) |
+| A sector failing 80% vs 10% | steered draws hit failing conditions 3.1× as often as nominal draws on average (in many windows not at all) | 1.8× (likewise) |
+| A round failing blob / a smooth gradient | 1.5× / 1.03× | 1.6× / 1.11× |
+| Outer third failing 60% vs 15% (a ring at the edge) | 1.5× | 1.1× |
+| A 10% area that the policy fixes after 15 trials there: fixed by trial (uniform 150–166) | 58–66 | 76–80 |
+| …then its share of trials over the next 60 (nominal 9–10%) | 22–34% | 16–17% |
+
+On the recorded sessions:
+
+- **30 Oct:** it steers starts toward +x−y from trial 20 (regions blamed the
+  same sector then). From trial 30 it steers socket noise toward large offsets,
+  where about half of the density draws land against 32% nominal.
+- **27 Oct:** in the first 50 trials, when about 80% fail everywhere, it only
+  tilts weakly (at most 1.5×). From trial 55 it steers socket noise toward the
+  corners, and at trials 85–90 starts offset in −y (regions: from 90). It is
+  flat from 95 to 115.
+
+Neither method models an interaction between the start and socket offsets.
+An area the policy can never learn keeps attracting steered draws under both
+methods; the nominal share bounds how much.
+
+### Success/failure split of the online buffer
+
+By default, successes take whatever share of the online data the session
+produces. `--online-success-fraction F` keeps successful and failed online
+episodes in separate buffers and draws `F` of the online half of every batch
+from successes. While one buffer cannot yet supply its share, the other makes
+up the difference, so training never waits for a first success. This works
+live and with `--replay-online`.
+
+```bash
+./docker/phase2/session.sh learner --online-success-fraction 0.5
+```
+
+### Recency sampling of the online buffer
+
+Weight online draws toward recent episodes instead of drawing uniformly:
+
+| Flag | Effect |
+|---|---|
+| `--online-recency-mode window` | the newest `--online-recent-window N` episodes (default 20) supply `--online-recent-fraction F` (default 0.5) of the online half |
+| `--online-recency-mode decay` | no cutoff: an episode `--online-recency-half-life H` episodes older (default 20) is half as likely to be drawn |
+
+It combines with the success/failure split (each share is kept), e.g.
+`session.sh learner --online-success-fraction 0.5 --online-recency-mode decay`.
+With augmentation on, the online part of each batch is still drawn this way;
+the augmented share comes out of the demonstration half.
 
 ## Monitoring and Analysis
 
@@ -707,6 +1234,9 @@ if that file has moved:
 | `state_terms` | which state terms the residual sees (e.g. `wrench`) |
 
 Changing `image_keys` or `state_terms` requires re-running `demos` and a new run.
+`residual.augmentation`, `residual.curriculum`, `base_finetune`,
+`vision_augmentation`, `reward_shaping` and `interventions` are described
+under [optional features](#optional-features).
 
 **Using one camera.** Set `cameras.wrist_2.enabled: false` in `phase1_live.yaml`
 (`wrist_1` must stay enabled), run only `session.sh camera wrist_1`, and set
@@ -718,7 +1248,7 @@ Changing `image_keys` or `state_terms` requires re-running `demos` and a new run
 |---|---|---|
 | `--checkpoint-period N` | 5000 | learner steps between checkpoints |
 | `--steps N` | until stopped | stop after N steps |
-| `--resume [--checkpoint-step N]` | | continue a run from its newest (or a given) checkpoint |
+| `--resume [--checkpoint-step N]` | | continue the run's `current` launch from its newest (or a given) checkpoint, instead of starting a new launch folder |
 | `--batch-size N` | 256 | half from demonstrations, half from online data |
 | `--cta-ratio N` | 2 | critic updates per actor update |
 | `--training-starts N` | 100 | online transitions required before training starts |
@@ -727,6 +1257,9 @@ Changing `image_keys` or `state_terms` requires re-running `demos` and a new run
 | `--seed N` | 42 | |
 | `--offline` | | dry run on demonstrations only (checks the loop; not a usable policy) |
 | `--replay-online ...` | | see [offline training](#offline-training-from-a-recorded-session) |
+| `--no-augmentation` | | ignore `residual.augmentation` for this run |
+| `--online-success-fraction F` | unset | see [success/failure split](#successfailure-split-of-the-online-buffer) |
+| `--online-recency-mode {off,window,decay}` | `off` | see [recency sampling](#recency-sampling-of-the-online-buffer) |
 
 **Environment variables** (`session.sh`)
 
@@ -735,7 +1268,7 @@ Changing `image_keys` or `state_terms` requires re-running `demos` and a new run
 | `SPARR_CONFIG` | `phase1_live.yaml` |
 | `SPARR_PHASE2_CONFIG` | `phase2_live.yaml` |
 | `SPARR_DEMOS` | `data/demos.pkl` |
-| `SPARR_PHASE2_RUNS` | `data/runs/latest` |
+| `SPARR_PHASE2_RUNS` | `data/runs/latest` (run folder; each learner start adds a `<UTC timestamp>/` launch and `current` link) |
 | `SPARR_PHASE1_DATA` | `data/phase1` (default source for `demos`) |
 | `SPARR_ALLOW_LIVE` | unset — must equal the robot serial for anything that moves the robot |
 | `SPARR_ROBOT_SN` | `robot.serial` from `phase1_live.yaml` |
@@ -746,10 +1279,11 @@ Changing `image_keys` or `state_terms` requires re-running `demos` and a new run
 | Path | Contents |
 |---|---|
 | [`phase1_live.yaml`](phase1_live.yaml), [`phase2_live.yaml`](phase2_live.yaml) | the two configs |
+| [`replay_live.yaml`](replay_live.yaml) | settings for replaying recorded trials on the robot |
 | [`docker/phase1/`](docker/phase1) | Phase 1 image and `session.sh` (robot, cameras, collection, viewers) |
 | [`docker/phase2/`](docker/phase2) | Phase 2 image and `session.sh` (learner, demos, collect, eval, export, verify) |
 | [`ros2_ws/src/sparr_phase1_collection/`](ros2_ws/src/sparr_phase1_collection) | collector node, base-policy runtime, trial state machine and reset, camera node, HDF5 recording, preflight |
-| [`ros2_ws/src/sparr_phase2_residual/`](ros2_ws/src/sparr_phase2_residual) | residual policy and agent, actor-side collector, learner, RLPD buffers, demo export, promotion, retry, offline replay |
+| [`ros2_ws/src/sparr_phase2_residual/`](ros2_ws/src/sparr_phase2_residual) | residual policy and agent, actor-side collector, learner, RLPD buffers (incl. outcome split and recency), demo export, promotion, retry, curriculum (difficulty and failure-mode), augmentation (trajectory and vision), reward shaping, interventions, base fine-tuning, offline replay |
 | [`serl_launcher/`](serl_launcher) | vendored SAC/RLPD agents and networks ([HIL-SERL](https://github.com/rail-berkeley/hil-serl)) |
 | [`agentlace/`](agentlace) | vendored actor–learner transport |
 | [`hardware/custom_fingers.step`](hardware/custom_fingers.step) | CAD of the custom fingertips, for 3D printing; they give a stable plug grasp (see [Grasp and Fingertips](#grasp-and-fingertips)) |

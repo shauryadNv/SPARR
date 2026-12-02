@@ -102,6 +102,14 @@ class TestReplaySequences:
             policy.consider(succeeded=False)  # replays: not counted
         assert policy.success_rate == pytest.approx(0.8)
 
+    def test_an_uncounted_attempt_stays_out_of_the_window_but_may_be_replayed(self) -> None:
+        # A trial drawn on purpose from where the policy fails (failure curriculum).
+        policy = _policy(window=5, max_repeats=3)
+        _fill(policy, successes=5, failures=0)
+        decision = policy.consider(succeeded=False, counted=False)
+        assert decision.repeat
+        assert policy.success_rate == pytest.approx(1.0)
+
     def test_promotion_can_be_turned_off_while_replaying_stays_on(self) -> None:
         policy = _policy(window=5, promote_on_success=False)
         _fill(policy, successes=5, failures=0)

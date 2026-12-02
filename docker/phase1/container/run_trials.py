@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import collections
 import contextlib
+import os
 import select
 import sys
 import termios
@@ -163,6 +164,37 @@ class Tally:
                 + f"   |   completed {self.completed}/{requested}")
 
 
+#: start_trial refusals that clear on their own (camera frames out of sync or
+#: late, a stale robot sample); retried automatically before asking the operator.
+TRANSIENT_START_REFUSALS = (
+    "exceed configured age or skew",
+    "waiting for one frame from each enabled camera",
+    "waiting for CameraInfo",
+    "RobotStates sample is not fresh",
+    "waiting for a RobotStates sample",
+)
+
+
+def is_transient_start_refusal(detail: str) -> bool:
+    return any(marker in detail for marker in TRANSIENT_START_REFUSALS)
+
+
+#: Messages of a trial an input guard ended mid-rollout (the collector's
+#: invalid_input outcome): camera frames out of sync, a stale robot sample.
+#: Ordinary policy failures read "timeout awaiting ..." or "runaway: ...".
+INPUT_ABORT_MARKERS = (
+    "synchronization hold timed out",
+    "robot state age",
+    "RobotStates sample is not fresh",
+    "camera frame age",
+    "exceed configured age or skew",
+)
+
+
+def is_input_abort(message: str) -> bool:
+    return any(marker in message for marker in INPUT_ABORT_MARKERS)
+
+
 SERVICE_LABEL = {
     "confirm_success": "success",
     "confirm_failure": "failure",
@@ -199,6 +231,27 @@ def main() -> int:
         "--trial-timeout-s", type=float, default=180.0,
         help="give up waiting for one attempt to finish (default 180)",
     )
+    parser.add_argument(
+        "--auto-retries", type=int, default=10,
+        help="retry start_trial automatically this many times when it is refused "
+             "for a transient reason (cameras out of sync or late, stale robot "
+             "state) before asking the operator; 0 always asks (default 10)",
+    )
+    parser.add_argument(
+        "--retry-delay-s", type=float, default=1.0,
+        help="wait between automatic start_trial retries (default 1.0)",
+    )
+    parser.add_argument(
+        "--discard-aborted", action="store_true",
+        help="discard trials that an input check aborted mid-rollout (camera "
+             "synchronization hold, stale robot state) instead of labelling them "
+             "failures; they do not count and count towards --max-consecutive-rejects",
+    )
+    parser.add_argument(
+        "--pause-file", default="",
+        help="while this file exists, hold before starting the next trial (a trial "
+             "already running finishes first); remove it to resume",
+    )
     args = parser.parse_args()
 
     rclpy.init()
@@ -230,6 +283,14 @@ def main() -> int:
                 print(tally.line())
                 break
 
+            if args.pause_file and os.path.exists(args.pause_file):
+                print(f"\nPAUSED before trial {tally.completed + 1} -- the robot holds. "
+                      f"Resume by removing {args.pause_file}.", flush=True)
+                print(tally.line(), flush=True)
+                while os.path.exists(args.pause_file):
+                    time.sleep(1.0)
+                print("RESUMED", flush=True)
+
             state = node.wait_for_state({"idle"}, timeout_s=60.0)
             if state is None:
                 print(f"ERROR: collector is not idle (state="
@@ -250,8 +311,22 @@ def main() -> int:
                     return 0
 
             ok, detail = node.call("start_trial")
+            attempt = 0
+            while not ok and is_transient_start_refusal(detail) and attempt < args.auto_retries:
+                attempt += 1
+                print(f"start_trial refused: {detail} -- retrying automatically "
+                      f"({attempt}/{args.auto_retries}) in {args.retry_delay_s:g}s",
+                      file=sys.stderr, flush=True)
+                time.sleep(max(0.0, args.retry_delay_s))
+                ok, detail = node.call("start_trial")
+            if ok and attempt:
+                print(f"start_trial succeeded after {attempt} automatic retr"
+                      f"{'y' if attempt == 1 else 'ies'}.", flush=True)
             if not ok:
                 print(f"start_trial refused: {detail}", file=sys.stderr)
+                if attempt:
+                    print(f"  (still refused after {attempt} automatic retries; "
+                          "check the camera streams)", file=sys.stderr)
                 if "teach_reset_pose" in detail:
                     # Not retried: teaching captures the current pose, so the robot must be placed first.
                     print(
@@ -296,10 +371,14 @@ def main() -> int:
                 ok, detail = node.call("begin_rollout")
                 if not ok:
                     print(f"begin_rollout refused: {detail}", file=sys.stderr)
-                    answer = prompt("'r' to retry this attempt, anything else to quit: ")
-                    if answer == "r":
-                        continue
-                    return 2
+                    # A refusal such as "start pose drifted" also rejects the
+                    # attempt. Fall through: the outcome handling below clears it
+                    # and the same trial runs again, as for a failed reset.
+                    if node.wait_for_state(TERMINAL, timeout_s=5.0) is None:
+                        answer = prompt("'r' to retry this attempt, anything else to quit: ")
+                        if answer == "r":
+                            continue
+                        return 2
 
             seen_running = False
             final = None
@@ -330,6 +409,23 @@ def main() -> int:
 
             values, message = node.snapshot()
             print(f"outcome: {final}   ({message})")
+            if args.discard_aborted and final == "timed_out" and is_input_abort(message):
+                # An input guard (camera sync, stale robot state) ended the trial, not
+                # the policy: discard it so it neither counts nor reaches the labels.
+                ok, detail = node.call("discard_trial")
+                if not ok:
+                    print(f"could not discard the aborted attempt: {detail}", file=sys.stderr)
+                    return 2
+                consecutive_rejects += 1
+                limit = args.max_consecutive_rejects
+                print(f"ABORTED by an input check, discarded (not counted); "
+                      f"{consecutive_rejects} rejected/aborted in a row.")
+                if limit and consecutive_rejects >= limit:
+                    print(f"ERROR: {consecutive_rejects} rejected/aborted attempts in a row; "
+                          "stopping so the cause (cameras, robot state) can be inspected.",
+                          file=sys.stderr)
+                    return 1
+                continue
             if final not in {"rejected", "aborted"}:
                 consecutive_rejects = 0
 

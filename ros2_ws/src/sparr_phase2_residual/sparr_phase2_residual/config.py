@@ -14,6 +14,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
+from .augmentation import AugmentationConfig, AugmentationError
+from .base_agent import BaseFinetuneConfig, BaseFinetuneError
+from .failure_curriculum.config import FailureCurriculumConfig, FailureCurriculumError
+from .interventions import InterventionConfig, InterventionError
+from .rewards import RewardShapingConfig, RewardShapingError
+from .vision_augment import OnlineVisionAugmentation, VisionAugmentationError
 from .observation_spec import DEFAULT_IMAGE_KEYS, ResidualObservationSpec
 
 #: Small so early exploration cannot overpower the base policy: a saturated
@@ -132,17 +138,107 @@ class ResidualRetryConfig:
 
 
 @dataclass(frozen=True)
+class ResidualCurriculumConfig:
+    """Raising randomization in steps as the policy earns it.
+
+    ``params`` maps a rampable name to ``[start, end]`` in metres; every ramp
+    advances together, so a level is one difficulty setting rather than an
+    independent knob per parameter. See ``curriculum.py``.
+    """
+
+    enabled: bool = False
+    #: Number of difficulty steps, inclusive of start and end. 1 means "pin
+    #: everything at the end value", which is the no-curriculum case stated
+    #: explicitly rather than by leaving the feature off.
+    levels: int = 1
+    #: Windowed success rate at or above which the level advances.
+    success_rate_threshold: float = 0.8
+    #: Attempts the rate is measured over, and the minimum sample size. Reset
+    #: on every advance, so each level is measured on its own data.
+    window: int = 20
+    #: e.g. {"start_xy_half_range_m": [0.005, 0.015]}
+    params: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if int(self.levels) < 1:
+            raise Phase2ConfigError(f"curriculum.levels must be >= 1, got {self.levels}")
+        if not 0.0 <= float(self.success_rate_threshold) <= 1.0:
+            raise Phase2ConfigError(
+                "curriculum.success_rate_threshold must be in [0, 1], got "
+                f"{self.success_rate_threshold}"
+            )
+        if int(self.window) < 1:
+            raise Phase2ConfigError(f"curriculum.window must be >= 1, got {self.window}")
+        for name, bounds in (self.params or {}).items():
+            if not isinstance(bounds, (list, tuple)) or len(bounds) != 2:
+                raise Phase2ConfigError(
+                    f"curriculum.params.{name} must be [start, end], got {bounds!r}"
+                )
+        if self.enabled and not self.params:
+            raise Phase2ConfigError(
+                "an enabled curriculum needs at least one entry under "
+                "curriculum.params"
+            )
+
+    def ramps(self) -> tuple[Any, ...]:
+        from .curriculum import Ramp
+
+        return tuple(
+            Ramp(name=name, start=float(bounds[0]), end=float(bounds[1]))
+            for name, bounds in sorted((self.params or {}).items())
+        )
+
+
+@dataclass(frozen=True)
 class Phase2Config:
     observation: ResidualObservationSpec = field(
         default_factory=ResidualObservationSpec
     )
     runtime: ResidualRuntimeConfig = field(default_factory=ResidualRuntimeConfig)
     retry: ResidualRetryConfig = field(default_factory=ResidualRetryConfig)
+    augmentation: AugmentationConfig = field(default_factory=AugmentationConfig)
+    #: When enabled, Phase 2 fine-tunes the base policy itself; no residual.
+    base_finetune: BaseFinetuneConfig = field(default_factory=BaseFinetuneConfig)
+    #: Optional per-step penalties added to the success reward (learner side).
+    reward_shaping: RewardShapingConfig = field(default_factory=RewardShapingConfig)
+    #: Automated pause / recover / resume during a rollout (collector side).
+    interventions: InterventionConfig = field(default_factory=InterventionConfig)
+    #: Randomization planned from the last trials' failure modes (collector side).
+    failure_curriculum: FailureCurriculumConfig = field(
+        default_factory=FailureCurriculumConfig
+    )
+    #: Image augmentation of every training batch (learner side).
+    vision_augmentation: OnlineVisionAugmentation = field(
+        default_factory=OnlineVisionAugmentation
+    )
+
+    @property
+    def finetunes_base(self) -> bool:
+        return self.base_finetune.enabled
+    curriculum: ResidualCurriculumConfig = field(
+        default_factory=ResidualCurriculumConfig
+    )
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> "Phase2Config":
+        try:
+            base_finetune = BaseFinetuneConfig.from_mapping(data.get("base_finetune"))
+            reward_shaping = RewardShapingConfig.from_mapping(data.get("reward_shaping"))
+            vision_augmentation = OnlineVisionAugmentation.from_mapping(
+                data.get("vision_augmentation")
+            )
+            interventions = InterventionConfig.from_mapping(data.get("interventions"))
+            failure_curriculum = FailureCurriculumConfig.from_mapping(
+                data.get("failure_curriculum")
+            )
+        except (BaseFinetuneError, RewardShapingError, VisionAugmentationError,
+                InterventionError, FailureCurriculumError) as exc:
+            raise Phase2ConfigError(str(exc)) from exc
         residual = dict(data.get("residual") or {})
-        unknown = set(residual) - {"image_keys", "state_terms", "runtime", "retry"}
+        unknown = set(residual) - {
+            "image_keys", "state_terms", "runtime", "retry", "augmentation",
+            "curriculum",
+        }
         if unknown:
             raise Phase2ConfigError(
                 f"unknown key(s) under 'residual': {sorted(unknown)}"
@@ -180,10 +276,37 @@ class Phase2Config:
             raise Phase2ConfigError(
                 f"unknown key(s) under 'residual.retry': {sorted(unknown_retry)}"
             )
+        curriculum = dict(residual.get("curriculum") or {})
+        unknown_curriculum = set(curriculum) - set(
+            ResidualCurriculumConfig.__dataclass_fields__
+        )
+        if unknown_curriculum:
+            raise Phase2ConfigError(
+                f"unknown key(s) under 'residual.curriculum': "
+                f"{sorted(unknown_curriculum)}"
+            )
+        try:
+            augmentation = AugmentationConfig.from_mapping(residual.get("augmentation"))
+            augmentation.validate_for(spec)
+        except AugmentationError as exc:
+            raise Phase2ConfigError(str(exc)) from exc
+        if base_finetune.enabled and augmentation.relabels:
+            raise Phase2ConfigError(
+                "residual.augmentation.offset/socket_noise reshape the base/residual "
+                "split and have no meaning when base_finetune is enabled; disable "
+                "them or base_finetune (augmentation.vision works with both)"
+            )
         return cls(
             observation=spec,
             runtime=ResidualRuntimeConfig(**runtime),
             retry=ResidualRetryConfig(**retry),
+            augmentation=augmentation,
+            base_finetune=base_finetune,
+            curriculum=ResidualCurriculumConfig(**curriculum),
+            reward_shaping=reward_shaping,
+            vision_augmentation=vision_augmentation,
+            interventions=interventions,
+            failure_curriculum=failure_curriculum,
         )
 
     @classmethod
@@ -204,6 +327,16 @@ class Phase2Config:
 
 
     def describe(self) -> str:
+        if self.finetunes_base:
+            b = self.base_finetune
+            return (
+                "base_finetune: the base policy is trained directly (no residual); "
+                f"actor lr {b.actor_learning_rate:g}, critic lr {b.critic_learning_rate:g}, "
+                f"critic-only for {b.critic_warmup_steps} steps\n"
+                f"  actor: the base policy (state only)\n"
+                f"  critic state ({self.observation.state_dim()}-D): {self.observation.describe()}\n"
+                f"  critic images: {', '.join(self.observation.image_keys)}"
+            )
         return (
             f"residual: mode={self.runtime.mode} "
             f"scale={self.runtime.action_scale} "
@@ -220,7 +353,9 @@ def evaluation_config(
 
     The residual is active, its weights come only from the file (no learner, no
     polling), it uses the mean unless ``stochastic``, and nothing is promoted
-    or replayed. Observation layout and ``action_scale`` come from the
+    or replayed, and trials are not steered by the failure curriculum. No
+    automated intervention rescues a trial: the success rate is
+    the policy's own. Observation layout and ``action_scale`` come from the
     ``phase2_config.yaml`` beside the params file when present.
 
     Returns ``(config, sidecar)``; ``sidecar`` is None if that file is absent.
@@ -247,6 +382,10 @@ def evaluation_config(
         observation=source.observation,
         runtime=runtime,
         retry=replace(base.retry, enabled=False),
+        interventions=replace(base.interventions, enabled=False),
+        # Evaluation samples the nominal distribution only.
+        failure_curriculum=replace(base.failure_curriculum, enabled=False),
+        base_finetune=source.base_finetune,
     )
     return config, (sidecar if trained is not None else None)
 

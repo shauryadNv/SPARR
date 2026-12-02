@@ -34,6 +34,9 @@ setup(
             "sparr_phase2_collector = sparr_phase2_residual.main:collector_main",
             "sparr_phase2_learner = sparr_phase2_residual.learner_main:main",
             "sparr_phase2_validate = sparr_phase2_residual.validation:main",
+            "sparr_phase2_augment = sparr_phase2_residual.augment_cli:main",
+            "sparr_phase2_interventions = sparr_phase2_residual.interventions.cli:main",
+            "sparr_phase2_curriculum = sparr_phase2_residual.failure_curriculum.cli:main",
         ],
     },
 )

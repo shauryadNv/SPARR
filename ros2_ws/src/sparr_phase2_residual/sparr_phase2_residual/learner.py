@@ -25,7 +25,16 @@ from .buffers import (
     make_data_store,
     populate,
 )
+from .augmentation import (
+    AugmentationConfig,
+    AugmentationWorker,
+    AugmentedWriter,
+    Augmenter,
+    BasePolicyOracle,
+    EpisodeTap,
+)
 from .observation_spec import ResidualObservationSpec
+from .rewards import RewardShaper, RewardShapingConfig, ShapingStore
 from .promotion import DemoPromoter, episode_lengths
 
 #: Networks updated on a critic-only and a full step. Frozensets because serl's
@@ -36,6 +45,9 @@ ALL_NETWORKS = frozenset({"critic", "actor", "temperature"})
 
 #: Pickled actor parameters written beside each checkpoint, for ``params_path``.
 ACTOR_PARAMS_FILENAME = "actor_params.pkl"
+
+#: Augmented episodes are saved here, under the checkpoint directory.
+AUGMENTED_DIRNAME = "augmented"
 
 
 class LearnerError(RuntimeError):
@@ -69,6 +81,25 @@ class LearnerConfig:
     image_size: int = 256
     #: Cap on promoted episodes, bounding dilution of operator demonstrations.
     max_promotions: Optional[int] = None
+    #: Learner steps that update only the critic. Used when fine-tuning the
+    #: base policy, so a pretrained actor is not steered by an untrained critic.
+    actor_delay_steps: int = 0
+    #: Share of the ONLINE half of each batch drawn from successful episodes.
+    #: None keeps one undivided online buffer and the historical behaviour, in
+    #: which successes get whatever share the session happened to produce.
+    #: Works both offline (replay routes by the recorded verdict) and live
+    #: (OutcomeRoutingStore buffers each episode until its terminal transition
+    #: reveals the outcome, then routes the whole episode).
+    online_success_fraction: Optional[float] = None
+    #: Recency sampling over the online buffer. "off" keeps uniform draws.
+    #: "window" treats the newest `online_recent_window` episodes as recent and
+    #: gives them `online_recent_fraction` of the online half, CROSSED with the
+    #: outcome split so both marginals hold. "decay" has no cutoff: an episode
+    #: `online_recency_half_life` older is half as likely to be drawn.
+    online_recency_mode: str = "off"
+    online_recent_window: int = 20
+    online_recent_fraction: float = 0.5
+    online_recency_half_life: float = 20.0
 
     def __post_init__(self) -> None:
         if self.cta_ratio < 1:
@@ -119,11 +150,24 @@ class ResidualLearner:
         *,
         agent: Any = None,
         checkpoint_dir: Optional[str | Path] = None,
+        augmentation: Optional[AugmentationConfig] = None,
+        base_oracle: Optional[BasePolicyOracle] = None,
+        reward_shaping: Optional[RewardShapingConfig] = None,
+        vision_augmentation: Any = None,
     ) -> None:
         self.spec = spec
+        #: Online image augmentation for agents this learner builds.
+        self.vision_augmentation = vision_augmentation
+        #: Optional per-step penalties, applied to every transition on the way in.
+        self.reward_shaper: Optional[RewardShaper] = (
+            RewardShaper(reward_shaping)
+            if reward_shaping is not None and reward_shaping.enabled
+            else None
+        )
         self.config = config or LearnerConfig()
         self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir else None
         self.state = LearnerState()
+        augmenting = augmentation is not None and augmentation.enabled
 
         self.demo_store = make_data_store(
             spec,
@@ -137,18 +181,74 @@ class ResidualLearner:
             image_size=self.config.image_size,
             seed=self.config.seed + 1,
         )
+        #: The third buffer: augmented successes, sampled out of the demo share.
+        self.aug_store = (
+            make_data_store(
+                spec,
+                augmentation.buffer_capacity,
+                image_size=self.config.image_size,
+                seed=self.config.seed + 4,
+            )
+            if augmenting
+            else None
+        )
+        # Split buffers are allocated only when asked for. Each holds its own
+        # copy of the images it stores, so carrying unused ones would roughly
+        # double the resident set of a long session for nothing.
+        self.online_success_store = None
+        self.online_failure_store = None
+        if self.config.online_success_fraction is not None:
+            self.online_success_store = make_data_store(
+                spec,
+                self.config.replay_buffer_capacity,
+                image_size=self.config.image_size,
+                seed=self.config.seed + 2,
+            )
+            self.online_failure_store = make_data_store(
+                spec,
+                self.config.replay_buffer_capacity,
+                image_size=self.config.image_size,
+                seed=self.config.seed + 3,
+            )
         self.sampler = RLPDSampler(
             self.demo_store,
             self.online_store,
             batch_size=self.config.batch_size,
             demo_fraction=self.config.demo_fraction,
+            aug_store=self.aug_store,
+            aug_fraction=augmentation.batch_fraction if augmenting else 0.0,
+            online_success_store=self.online_success_store,
+            online_failure_store=self.online_failure_store,
+            online_success_fraction=self.config.online_success_fraction,
+            recency_mode=self.config.online_recency_mode,
+            recent_window=self.config.online_recent_window,
+            recent_fraction=self.config.online_recent_fraction,
+            recency_half_life=self.config.online_recency_half_life,
         )
+        self.augmentation_worker: Optional[AugmentationWorker] = None
+        if augmenting:
+            writer = (
+                AugmentedWriter(
+                    self.checkpoint_dir / AUGMENTED_DIRNAME, augmentation.save_every
+                )
+                if augmentation.save and self.checkpoint_dir is not None
+                else None
+            )
+            self.augmentation_worker = AugmentationWorker(
+                Augmenter(augmentation, spec, oracle=base_oracle),
+                insert=lambda unit: populate(self.aug_store, self._shaped(unit), spec),
+                writer=writer,
+            )
+        #: Global episode counter, shared by every online buffer so recency is
+        #: one ordering rather than one per buffer.
+        self._episode_seq = 0
         self.promoter = DemoPromoter(max_promotions=self.config.max_promotions)
         self.agent = agent if agent is not None else self._build_agent()
         #: Called with the step after each checkpoint is saved.
         self.on_checkpoint: Optional[Callable[[int], None]] = None
         self._metrics: dict[str, float] = {}
         self._batches: Any = None
+        self._router: Any = None
 
     def _build_agent(self) -> Any:
         from .residual_agent import make_residual_agent
@@ -160,12 +260,13 @@ class ResidualLearner:
             discount=self.config.discount,
             reward_bias=self.config.reward_bias,
             target_entropy=self.config.target_entropy,
+            vision=self.vision_augmentation,
         )
 
     def load_demonstrations(self, paths: Sequence[str | Path]) -> int:
         """Fill the demonstration buffer and seed the promotion median."""
         transitions = load_demo_transitions(paths)
-        inserted = populate(self.demo_store, transitions, self.spec)
+        inserted = populate(self.demo_store, self._shaped(transitions), self.spec)
         lengths = episode_lengths(transitions)
         if not lengths:
             raise LearnerError(
@@ -173,19 +274,38 @@ class ResidualLearner:
                 "transition); the promotion median cannot be seeded"
             )
         self.promoter.lengths.extend(lengths)
+        if self.augmentation_worker is not None:
+            self.augmentation_worker.add_sources(transitions, "demo")
         return inserted
 
+    def _shaped(self, transitions: Sequence[dict[str, Any]]) -> Sequence[dict[str, Any]]:
+        """``transitions`` with the reward shaping applied (unchanged when off)."""
+        if self.reward_shaper is None:
+            return transitions
+        return self.reward_shaper.shape_all(transitions)
 
-    @property
-    def ready(self) -> bool:
-        return (
-            len(self.online_store) >= self.config.training_starts and self.sampler.ready
-        )
+    def online_data_store(self, *, on_warning: Optional[Any] = None) -> Any:
+        """The store to register with the transport for the online stream.
+
+        :meth:`online_ingest_store` (the online buffer, or the outcome-routing
+        shim); with reward shaping on, behind a store that shapes each
+        transition; with augmentation on, behind a tap that also hands each
+        finished episode, unshaped, to the augmentation worker (successes only
+        are used).
+        """
+        ingest = self.online_ingest_store(on_warning=on_warning)
+        if self.reward_shaper is not None:
+            ingest = ShapingStore(ingest, self.reward_shaper)
+        if self.augmentation_worker is None:
+            return ingest
+        worker = self.augmentation_worker
+        return EpisodeTap(ingest, lambda episode: worker.add_source(episode, "online"))
 
     def add_replayed_episode(self, episode: Any, *, promoted: bool) -> None:
         """Insert one recorded episode during offline replay.
 
         ``promoted`` is the actor's recorded decision; it is not recomputed here.
+        The episode is routed by outcome when the split buffers exist.
         """
         from .offline_replay import Episode
 
@@ -193,16 +313,85 @@ class ResidualLearner:
             raise LearnerError("add_replayed_episode expects an offline_replay.Episode")
         if not episode.transitions:
             raise LearnerError("cannot add an empty episode")
-        populate(self.online_store, episode.transitions, self.spec)
+        if self.config.online_success_fraction is None:
+            target = self.online_store
+        else:
+            target = (
+                self.online_success_store
+                if episode.succeeded
+                else self.online_failure_store
+            )
+        # Stamp the same global sequence the live path uses, so replayed runs
+        # and live runs mean the same thing by "recent".
+        if hasattr(target, "set_episode_seq"):
+            target.set_episode_seq(self._next_episode_seq())
+        shaped = self._shaped(episode.transitions)
+        populate(target, shaped, self.spec)
+        if self.augmentation_worker is not None:
+            self.augmentation_worker.add_source(episode.transitions, "online")
         if promoted:
-            populate(self.demo_store, episode.transitions, self.spec, validate=False)
+            populate(self.demo_store, shaped, self.spec, validate=False)
             self.state.promoted += 1
             self.promoter.lengths.append(len(episode.transitions))
 
+    def online_ingest_store(self, *, on_warning: Optional[Any] = None) -> Any:
+        """The object the transport server should register as the online store.
+
+        With no outcome split this is just the online buffer. With a split it
+        is the routing shim, because the server inserts transitions and only
+        the shim knows how to hold an episode until its outcome is decidable.
+        """
+        split = self.config.online_success_fraction is not None
+        recency = self.config.online_recency_mode != "off"
+        if not split and not recency:
+            return self.online_store
+        from .buffers import OutcomeRoutingStore
+
+        if self._router is None:
+            # Even with no outcome split, recency needs the shim: it has to see
+            # episode BOUNDARIES to stamp a sequence number, and the raw store
+            # is handed loose transitions.
+            self._router = OutcomeRoutingStore(
+                self.online_success_store,
+                self.online_failure_store,
+                self.spec,
+                on_warning=on_warning,
+                single_store=None if split else self.online_store,
+                seq_source=self._next_episode_seq,
+            )
+        return self._router
+
+    def _next_episode_seq(self) -> int:
+        seq = self._episode_seq
+        self._episode_seq += 1
+        return seq
+
+    @property
+    def router(self) -> Any:
+        return self._router
+
+    @property
+    def online_size(self) -> int:
+        """Online transitions held, across the split buffers when they exist."""
+        if self.config.online_success_fraction is None:
+            return len(self.online_store)
+        return len(self.online_success_store) + len(self.online_failure_store)
+
+    @property
+    def ready(self) -> bool:
+        return (
+            self.online_size >= self.config.training_starts and self.sampler.ready
+        )
+
     def waiting_on(self) -> str:
-        """Why :attr:`ready` is False, in the caller's words."""
-        if len(self.online_store) < self.config.training_starts:
-            return (f"online transitions {len(self.online_store)}/"
+        """Why :attr:`ready` is False, in the caller's words.
+
+        The outcome split never appears here: a side that cannot supply its
+        share gives the shortfall to the other rather than blocking, so the
+        only thing that gates training is total data.
+        """
+        if self.online_size < self.config.training_starts:
+            return (f"online transitions {self.online_size}/"
                     f"{self.config.training_starts}")
         return self.sampler.describe()
 
@@ -230,14 +419,18 @@ class ResidualLearner:
             time.sleep(poll_s)
 
     def train_step(self, batches: Any) -> dict[str, float]:
-        """One learner iteration: ``cta_ratio - 1`` critic updates, then a full one."""
+        """One learner iteration: ``cta_ratio - 1`` critic updates, then a full one.
+
+        During the first ``actor_delay_steps`` the last update is critic-only too.
+        """
         for _ in range(self.config.cta_ratio - 1):
             self.agent, _ = self.agent.update(
                 next(batches), networks_to_update=CRITIC_ONLY
             )
-        self.agent, info = self.agent.update(
-            next(batches), networks_to_update=ALL_NETWORKS
+        final = (
+            CRITIC_ONLY if self.state.step < self.config.actor_delay_steps else ALL_NETWORKS
         )
+        self.agent, info = self.agent.update(next(batches), networks_to_update=final)
         self.state.step += 1
         return info
 
@@ -376,10 +569,13 @@ class ResidualLearner:
         return self.state.step
 
     def describe(self) -> str:
-        return (
+        text = (
             f"learner step {self.state.step}/{self.config.max_steps} | "
             f"{self.sampler.describe()} | {self.promoter.describe()}"
         )
+        if self.augmentation_worker is not None:
+            text += f" | {self.augmentation_worker.describe()}"
+        return text
 
 
 def scalar_metrics(info: Any, prefix: str = "") -> dict[str, float]:

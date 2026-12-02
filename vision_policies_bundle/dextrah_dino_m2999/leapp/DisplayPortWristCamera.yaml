@@ -1,0 +1,146 @@
+models:
+  DisplayPortWristCamera:
+    inputs:
+    - name: eef_pos
+      dtype: float32
+      shape: [1, 3]
+      type: tensor
+      kind: state/body/position
+      element_names: [[x, y, z]]
+      source: eef_pose_pos
+    - name: eef_rot_6d
+      dtype: float32
+      shape: [1, 6]
+      type: tensor
+      kind: state/body/rotation_6d
+      element_names: [[r00, r01, r02, r10, r11, r12]]
+      source: eef_pose_rot6d
+    - name: wrist_1
+      dtype: uint8
+      shape: [1, 3, 128, 128]
+      type: tensor
+      kind: sensor/camera/rgb
+      element_names: [null, [r, g, b], null, null]
+      source: camera:wrist_1:rgb
+      encoding: rgb8, channels first, uint8 0-255
+      sensor_resolution_wh:
+      - 848
+      - 480
+      crop_xywh_sensor_px:
+      - 255.336
+      - 0.0
+      - 424.0
+      - 480.0
+      output_size_hw:
+      - 128
+      - 128
+      resize: 'area (cv2.INTER_AREA): crop the full-resolution colour image, then
+        resize to output_size'
+      mount_frame: flange
+      mount_pos_m:
+      - 0.052389
+      - 0.062872
+      - 0.203904
+      mount_rot_xyzw:
+      - -0.390245
+      - 0.913934
+      - -0.029424
+      - -0.107553
+      mount_convention: world
+    - name: wrist_2
+      dtype: uint8
+      shape: [1, 3, 128, 128]
+      type: tensor
+      kind: sensor/camera/rgb
+      element_names: [null, [r, g, b], null, null]
+      source: camera:wrist_2:rgb
+      encoding: rgb8, channels first, uint8 0-255
+      sensor_resolution_wh:
+      - 848
+      - 480
+      crop_xywh_sensor_px:
+      - 164.75900000000001
+      - 0.0
+      - 424.0
+      - 480.0
+      output_size_hw:
+      - 128
+      - 128
+      resize: 'area (cv2.INTER_AREA): crop the full-resolution colour image, then
+        resize to output_size'
+      mount_frame: flange
+      mount_pos_m:
+      - -0.086637
+      - 0.04171
+      - 0.204785
+      mount_rot_xyzw:
+      - 0.955102
+      - -0.278319
+      - 0.100079
+      - 0.017389
+      mount_convention: world
+    - name: actor_state_0_in
+      dtype: float32
+      shape: [1, 1, 1024]
+      type: tensor
+    - name: actor_state_1_in
+      dtype: float32
+      shape: [1, 1, 1024]
+      type: tensor
+    outputs:
+    - name: arm_action
+      dtype: float32
+      shape: [1, 6]
+      type: tensor
+      kind: target/body/pose_relative
+      element_names: [[delta_x, delta_y, delta_z, delta_axis_angle_x, delta_axis_angle_y,
+          delta_axis_angle_z]]
+      isaaclab_connection: action:arm_action:pose_rel
+      target_types:
+      - pose_rel
+      scale:
+      - 0.02500000037252903
+      - 0.02500000037252903
+      - 0.02500000037252903
+      - 0.02500000037252903
+      - 0.02500000037252903
+      - 0.02500000037252903
+      position_scale: 0.02500000037252903
+      orientation_scale: 0.02500000037252903
+      clip_actions: 1.0
+    - name: actor_state_0_out
+      dtype: float32
+      shape: [1, 1, 1024]
+      type: tensor
+    - name: actor_state_1_out
+      dtype: float32
+      shape: [1, 1, 1024]
+      type: tensor
+    parameters:
+      model_path: DisplayPortWristCamera.onnx
+      md5sum: 3ad11c99acd9607eb7eb32d096c599a3
+      sha256sum: 81d7dc19bd748eaf334f119e322688550076a4a679dd2beb148d00c157dc85f5
+      backend: onnx
+      opset_version: 20
+
+pipeline:
+  configs:
+    frequency: 30.0
+  data_flow: {}
+  feedback_flow:
+    DisplayPortWristCamera/actor_state_0_out: [DisplayPortWristCamera/actor_state_0_in]
+    DisplayPortWristCamera/actor_state_1_out: [DisplayPortWristCamera/actor_state_1_in]
+  initial_values: DisplayPortWristCamera_initial_values.safetensors
+  inputs:
+    DisplayPortWristCamera: [eef_pos, eef_rot_6d, wrist_1, wrist_2]
+  outputs:
+    DisplayPortWristCamera: [arm_action]
+
+system information:
+  cuda version: '12.8'
+  leapp config version: '1.3'
+  leapp version: 0.6.1
+  os: Ubuntu 24.04
+  python version: 3.12.9
+  torch version: 2.11.0+cu128
+

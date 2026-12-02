@@ -302,14 +302,17 @@ class Phase1CollectorNode(Node):
                 f"action rescaling does not compensate. Reason: {reason}"
             )
         self._observation_config = ObservationConfig.from_policy_spec(self._policy_spec)
-        self._action_config = ActionPipelineConfig.from_policy_spec(self._policy_spec)
-        self._policy = load_rsl_rl_policy(
-            checkpoint,
-            agent_yaml=agent_yaml,
-            env_yaml=env_yaml,
-            device=config.policy.device,
-            seed=config.policy.torch_seed,
+        self._action_config = ActionPipelineConfig.from_policy_spec(
+            self._policy_spec, scale_multiplier=config.policy.action_scale_multiplier
         )
+        self.get_logger().info(
+            f"action scale: checkpoint position={self._policy_spec.position_scale} "
+            f"orientation={self._policy_spec.orientation_scale} x multiplier "
+            f"{config.policy.action_scale_multiplier} -> commanded position="
+            f"{self._action_config.position_scale} m, orientation="
+            f"{self._action_config.orientation_scale} rad per normalized unit"
+        )
+        self._policy = self._load_policy(checkpoint, agent_yaml, env_yaml)
 
         self._exact_socket_root = self._configured_socket_root()
         self._randomizer = TrialRandomizer(
@@ -360,7 +363,9 @@ class Phase1CollectorNode(Node):
                     120,
                     int(max(camera.fps or 30.0 for camera in self._enabled_cameras) * 4),
                 ),
-                retain_source=bool(config.recording.record_source_frames),
+                # Vision base policies crop their input from the full-resolution frame.
+                retain_source=bool(config.recording.record_source_frames)
+                or bool(getattr(self._policy, "needs_cameras", False)),
             )
 
         self._bridge = CvBridge()
@@ -370,6 +375,12 @@ class Phase1CollectorNode(Node):
         self._camera_info: dict[str, dict[str, Any]] = {}
         self._nominal_reset_flange: Pose | None = None
         self._flange_to_tcp: Pose | None = None
+        preset = config.trial_control
+        if preset.reset_flange_pose_world_xyzw is not None and preset.flange_to_tcp_xyzw is not None:
+            # Stands in for teach_reset_pose (which still overrides it), so an
+            # unattended session can run without an operator teaching first.
+            self._nominal_reset_flange = Pose.from_vector(list(preset.reset_flange_pose_world_xyzw))
+            self._flange_to_tcp = Pose.from_vector(list(preset.flange_to_tcp_xyzw))
         self._targets: TrialTargets | None = None
         self._state_machine = TrialStateMachine()
         self._trajectory: TimedPoseTrajectory | None = None
@@ -837,11 +848,7 @@ class Phase1CollectorNode(Node):
         if self._repeat_targets is not None:
             self._targets = self._repeat_targets
         else:
-            self._targets = self._randomizer.sample(
-                self._attempt_index,
-                self._nominal_reset_flange,
-                self._exact_socket_root,
-            )
+            self._targets = self._sample_targets()
         self._ensure_writer()
         assert self._writer is not None
         start_offset = self._targets.start_offset
@@ -881,6 +888,7 @@ class Phase1CollectorNode(Node):
                     socket_offset.pitch_rad,
                     socket_offset.yaw_rad,
                 ],
+                **self._extra_trial_attrs(),
             },
         )
         self._trial_observation_count = 0
@@ -1196,6 +1204,29 @@ class Phase1CollectorNode(Node):
         self._publish_policy_goal()
         return True, "rollout started"
 
+    def _evaluate_success(self, bundle: _InputBundle) -> Any:
+        """This tick's success check. Subclasses may suspend it (Phase 2 recovery)."""
+
+        assert self._targets is not None
+        return self._targets.evaluate_success(
+            bundle.snapshot,
+            threshold_m=self._config.success.distance_threshold_m,
+            metric=self._config.success.metric,
+            observation_config=self._observation_config,
+            axis_tolerances_m=self._config.success.axis_tolerances_m,
+        )
+
+    def _load_policy(self, checkpoint: Path, agent_yaml: Path, env_yaml: Path) -> Any:
+        """The base policy the rollout samples from. Subclasses may substitute it."""
+
+        return load_rsl_rl_policy(
+            checkpoint,
+            agent_yaml=agent_yaml,
+            env_yaml=env_yaml,
+            device=self._config.policy.device,
+            seed=self._config.policy.torch_seed,
+        )
+
     def _compose_action(self, sample: Any, bundle: _InputBundle) -> ActionTrace:
         """Turn one policy sample into the action actually commanded.
 
@@ -1266,13 +1297,7 @@ class Phase1CollectorNode(Node):
         self._count_repeated_frames(bundle)
         self._append_observation(bundle.record)
         assert self._targets is not None
-        success = self._targets.evaluate_success(
-            bundle.snapshot,
-            threshold_m=self._config.success.distance_threshold_m,
-            metric=self._config.success.metric,
-            observation_config=self._observation_config,
-            axis_tolerances_m=self._config.success.axis_tolerances_m,
-        )
+        success = self._evaluate_success(bundle)
         self._success_hold_steps = (
             self._success_hold_steps + 1 if success.succeeded else 0
         )
@@ -1352,7 +1377,10 @@ class Phase1CollectorNode(Node):
 
         inference_start = time.monotonic_ns()
         try:
-            sample = self._policy.sample_once(bundle.policy_input)
+            if getattr(self._policy, "needs_cameras", False):
+                sample = self._policy.sample_once(bundle.policy_input, cameras=bundle.cameras)
+            else:
+                sample = self._policy.sample_once(bundle.policy_input)
         except Exception as exc:
             self._reject_trial(f"policy_inference_failed:{exc}", GUARD_POLICY)
             return
@@ -1727,6 +1755,25 @@ class Phase1CollectorNode(Node):
             self._last_diagnostic_reason = "operator stopped the rollout"
             self.get_logger().warning("operator stopped the rollout")
             return self._service_response(response, True, "rollout stopped")
+
+    def _sample_targets(self) -> TrialTargets:
+        """This attempt's randomized targets; a subclass may draw them differently."""
+        return self._randomizer.sample(
+            self._attempt_index,
+            self._nominal_reset_flange,
+            self._exact_socket_root,
+        )
+
+    def _extra_trial_attrs(self) -> dict[str, Any]:
+        """Per-trial attributes a subclass wants recorded. Empty in Phase 1.
+
+        The analogue of _extra_root_attrs, but per trial, for state that
+        CHANGES during a session. metadata/collection_config is written once at
+        startup, so anything a subclass varies mid-run -- Phase 2's difficulty
+        curriculum, for instance -- is not described by it and has to be
+        recorded against the trial it actually applied to.
+        """
+        return {}
 
     def _extra_root_attrs(self) -> dict[str, Any]:
         """Session-level attributes a subclass wants recorded. Empty here."""

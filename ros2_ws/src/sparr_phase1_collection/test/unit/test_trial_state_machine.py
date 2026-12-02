@@ -528,3 +528,50 @@ class TestResumingASessionAtALaterIndex:
                  for i in range(31, 41)]
         for offset in later:
             assert offset not in earlier
+
+
+class TestRetuningNoiseMidSession:
+    """`retune` backs Phase 2's difficulty curriculum."""
+
+    @staticmethod
+    def _pose():
+        return Pose(np.zeros(3), np.array([0.0, 0.0, 0.0, 1.0]))
+
+    def test_retuning_rescales_later_draws(self):
+        nominal = socket = self._pose()
+        rng = TrialRandomizer(
+            0,
+            start_noise=PoseNoise(xy_half_range_m=(0.005, 0.005)),
+            socket_policy_noise=PoseNoise(xy_half_range_m=(0.001, 0.001)),
+        )
+        before = rng.sample(0, nominal, socket).start_offset
+        rng.retune(start_noise=PoseNoise(xy_half_range_m=(0.010, 0.010)))
+        after = rng.sample(0, nominal, socket).start_offset
+        # Same trial index, same seed, so the underlying uniform draw is
+        # identical -- only its scale changed. Exactly 2x here.
+        assert after.x_m == pytest.approx(before.x_m * 2.0)
+        assert after.y_m == pytest.approx(before.y_m * 2.0)
+
+    def test_retuning_leaves_the_untouched_stream_alone(self):
+        nominal = socket = self._pose()
+        rng = TrialRandomizer(
+            0,
+            start_noise=PoseNoise(xy_half_range_m=(0.005, 0.005)),
+            socket_policy_noise=PoseNoise(xy_half_range_m=(0.001, 0.001)),
+        )
+        before = rng.sample(0, nominal, socket).socket_policy_offset
+        rng.retune(start_noise=PoseNoise(xy_half_range_m=(0.010, 0.010)))
+        after = rng.sample(0, nominal, socket).socket_policy_offset
+        assert after == before
+
+    def test_socket_noise_is_retunable_too(self):
+        nominal = socket = self._pose()
+        rng = TrialRandomizer(
+            0,
+            socket_policy_noise=PoseNoise(xy_half_range_m=(0.001, 0.001)),
+        )
+        before = rng.sample(3, nominal, socket).socket_policy_offset
+        rng.retune(socket_policy_noise=PoseNoise(xy_half_range_m=(0.003, 0.003)))
+        after = rng.sample(3, nominal, socket).socket_policy_offset
+        assert rng.socket_policy_noise.xy_half_range_m == (0.003, 0.003)
+        assert after.x_m == pytest.approx(before.x_m * 3.0)

@@ -232,6 +232,30 @@ class TrialRandomizer:
     def seed(self) -> int:
         return self._seed
 
+    def retune(
+        self,
+        *,
+        start_noise: PoseNoise | None = None,
+        socket_policy_noise: PoseNoise | None = None,
+    ) -> None:
+        """Replace the noise half-ranges mid-session, for a difficulty curriculum.
+
+        Every trial derives its own RNG from ``sha256(seed, index)``, so changing
+        the ranges affects the scale of later draws and nothing else.
+        """
+        if start_noise is not None:
+            self._start_noise = start_noise
+        if socket_policy_noise is not None:
+            self._socket_policy_noise = socket_policy_noise
+
+    @property
+    def start_noise(self) -> PoseNoise:
+        return self._start_noise
+
+    @property
+    def socket_policy_noise(self) -> PoseNoise:
+        return self._socket_policy_noise
+
     def sample(
         self,
         trial_index: int,
@@ -249,6 +273,34 @@ class TrialRandomizer:
         rng = random.Random(derived_seed)
         start_offset = _sample_offset(rng, self._start_noise)
         socket_offset = _sample_offset(rng, self._socket_policy_noise)
+        return self.targets_from_offsets(
+            trial_index,
+            nominal_start,
+            exact_socket_root,
+            start_offset=start_offset,
+            socket_offset=socket_offset,
+            derived_seed=derived_seed,
+        )
+
+    def targets_from_offsets(
+        self,
+        trial_index: int,
+        nominal_start: Pose,
+        exact_socket_root: Pose,
+        *,
+        start_offset: SampledPoseOffset,
+        socket_offset: SampledPoseOffset,
+        derived_seed: int | None = None,
+    ) -> TrialTargets:
+        """Targets for offsets drawn elsewhere (e.g. by a Phase 2 curriculum).
+
+        ``derived_seed`` defaults to the one :meth:`sample` would have used, so
+        the recorded seed still identifies the trial index.
+        """
+        _validate_pose(nominal_start, "nominal_start")
+        _validate_pose(exact_socket_root, "exact_socket_root")
+        if derived_seed is None:
+            derived_seed = _derived_seed(self._seed, trial_index)
         randomized_start = _offset_pose(nominal_start, start_offset)
         policy_socket = _offset_pose(exact_socket_root, socket_offset)
 

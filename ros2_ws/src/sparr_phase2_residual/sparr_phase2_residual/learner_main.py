@@ -44,6 +44,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="phase2_live.yaml, for the observation layout (defaults to the "
              "built-in 19-D layout)",
     )
+    parser.add_argument(
+        "--phase1-config", type=Path, default=None,
+        help="phase1_live.yaml, for the base policy checkpoint. Needed only by "
+             "the socket_noise augmentation, which re-runs the base policy.",
+    )
+    parser.add_argument(
+        "--no-augmentation", action="store_true",
+        help="ignore residual.augmentation in --config for this run",
+    )
     parser.add_argument("--steps", type=int, default=None,
                         help="stop after this many steps (default: max_steps)")
     parser.add_argument("--batch-size", type=int, default=None)
@@ -113,6 +122,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="learner steps between episode arrivals, for --replay-mode interval",
     )
     parser.add_argument(
+        "--online-recency-mode", choices=("off", "window", "decay"), default=None,
+        help="recency weighting over the online buffer. off: uniform. window: "
+             "the newest --online-recent-window episodes get "
+             "--online-recent-fraction of the online half, CROSSED with the "
+             "outcome split so both proportions hold at once. decay: no cutoff, "
+             "an episode --online-recency-half-life older is half as likely.",
+    )
+    parser.add_argument(
+        "--online-recent-window", type=int, default=None,
+        help="episodes counted as recent, for --online-recency-mode window",
+    )
+    parser.add_argument(
+        "--online-recent-fraction", type=float, default=None,
+        help="share of the online half drawn from recent episodes (0..1), "
+             "for --online-recency-mode window",
+    )
+    parser.add_argument(
+        "--online-recency-half-life", type=float, default=None,
+        help="episodes of age at which an episode is half as likely to be "
+             "drawn, for --online-recency-mode decay",
+    )
+    parser.add_argument(
+        "--online-success-fraction", type=float, default=None,
+        help="share of the ONLINE half of each batch drawn from successful "
+             "episodes (0..1). Unset keeps one undivided online buffer, where "
+             "successes take whatever share the session produced. Works live "
+             "and in offline replay.",
+    )
+    parser.add_argument(
         "--offline", action="store_true",
         help="train on demonstrations alone, without waiting for an actor. "
              "A dry run: RLPD is designed around a live online buffer.",
@@ -146,18 +184,27 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     config_path = (
         trained_config if exporting and trained_config.is_file() else args.config
     )
-    spec = (
-        Phase2Config.load(config_path).observation
-        if config_path
-        else ResidualObservationSpec()
+    phase2 = Phase2Config.load(config_path) if config_path else None
+    spec = phase2.observation if phase2 is not None else ResidualObservationSpec()
+    augmentation = (
+        phase2.augmentation
+        if phase2 is not None and not exporting and not args.no_augmentation
+        else None
     )
+    if augmentation is not None and not augmentation.enabled:
+        augmentation = None
     overrides = {
         name: getattr(args, name)
         for name in ("batch_size", "seed", "cta_ratio", "training_starts",
                      "max_promotions", "image_size", "steps_per_update",
-                     "checkpoint_period", "log_period")
+                     "checkpoint_period", "log_period", "online_success_fraction",
+                     "online_recency_mode", "online_recent_window",
+                     "online_recent_fraction", "online_recency_half_life")
         if getattr(args, name) is not None
     }
+    finetuning_base = phase2 is not None and phase2.finetunes_base
+    if finetuning_base:
+        overrides.setdefault("actor_delay_steps", phase2.base_finetune.critic_warmup_steps)
     config = LearnerConfig(**overrides)
 
     if args.replay_online and args.offline:
@@ -170,7 +217,60 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("error: --replay-mode needs --replay-online", file=sys.stderr)
         return 2
 
-    learner = ResidualLearner(spec, config, checkpoint_dir=args.checkpoint_dir)
+    base_oracle = None
+    if augmentation is not None and augmentation.socket_noise.enabled:
+        if args.phase1_config is None:
+            print("error: the socket_noise augmentation re-runs the base policy; "
+                  "pass --phase1-config phase1_live.yaml", file=sys.stderr)
+            return 2
+        from .augmentation import BasePolicyOracle
+
+        base_oracle = BasePolicyOracle.load(
+            args.phase1_config, device=augmentation.socket_noise.device
+        )
+        print(f"base policy for socket_noise loaded from {args.phase1_config}")
+
+    agent = None
+    if finetuning_base:
+        if args.phase1_config is None:
+            print("error: base_finetune trains the base policy named in "
+                  "phase1_live.yaml; pass --phase1-config", file=sys.stderr)
+            return 2
+        from .base_agent import base_spec, load_base_checkpoint, make_base_agent
+
+        torch_state, arch = load_base_checkpoint(args.phase1_config)
+        # The critic keeps the residual's observation (images + state terms).
+        spec = base_spec(spec, arch.recurrent_width)
+        agent = make_base_agent(
+            spec,
+            arch,
+            phase2.base_finetune,
+            torch_state=torch_state,
+            seed=config.seed,
+            image_size=config.image_size,
+            discount=config.discount,
+            reward_bias=config.reward_bias,
+            target_entropy=config.target_entropy,
+            vision=phase2.vision_augmentation,
+        )
+        print(f"BASE FINE-TUNING: the actor is the base policy from {args.phase1_config} "
+              f"(LSTM {arch.layers}x{arch.hidden}, MLP {list(arch.mlp_dims)}), state only; "
+              f"critic: the residual's (images + state); no residual")
+
+    learner = ResidualLearner(
+        spec,
+        config,
+        agent=agent,
+        checkpoint_dir=args.checkpoint_dir,
+        augmentation=augmentation,
+        base_oracle=base_oracle,
+        reward_shaping=phase2.reward_shaping if phase2 is not None and not exporting else None,
+        vision_augmentation=phase2.vision_augmentation if phase2 is not None else None,
+    )
+    if phase2 is not None and phase2.vision_augmentation.enabled:
+        print(phase2.vision_augmentation.describe())
+    if learner.reward_shaper is not None:
+        print(learner.reward_shaper.config.describe())
 
     if args.export_steps is not None:
         available = _checkpoint_steps(Path(args.checkpoint_dir))
@@ -208,8 +308,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         metrics.log_hparams({
             "demos": ",".join(str(d) for d in args.demos),
             "checkpoint_dir": str(args.checkpoint_dir),
+            "target": "base_finetune" if finetuning_base else "residual",
             "state_dim": spec.state_dim(),
             "image_keys": ",".join(spec.image_keys),
+            "augmentation": (
+                augmentation.describe() if augmentation is not None else "off"
+            ),
             **{k: getattr(config, k) for k in (
                 "batch_size", "cta_ratio", "training_starts", "discount",
                 "demo_fraction", "seed", "image_size", "steps_per_update",
@@ -228,6 +332,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     inserted = learner.load_demonstrations(args.demos)
     print(f"loaded {inserted} demonstration transitions from {len(args.demos)} file(s)")
     print(f"promotion median seeded at {learner.promoter.median}")
+    worker = learner.augmentation_worker
+    if worker is not None:
+        print(augmentation.describe())
+        print(f"  {worker.pending} successful demonstration(s) queued for augmentation")
+        if worker.writer is not None:
+            print(f"  augmented episodes saved under {worker.writer.directory}")
+        worker.start()
 
     if args.resume:
         step = learner.restore_checkpoint(step=args.checkpoint_step)
@@ -269,7 +380,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             pass
         if not learner.ready:
             print(f"error: replayed every episode and still cannot fill a "
-                  f"batch: {learner.waiting_on()}", file=sys.stderr)
+                  f"batch: online={learner.online_size}/"
+                  f"{config.training_starts}, {learner.sampler.describe()}",
+                  file=sys.stderr)
             return 2
         print(f"  released {replay.released} episode(s) to reach readiness; "
               f"{replay.pending} pending")
@@ -277,9 +390,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         # Seed the online buffer from the demonstrations so both halves can sample.
         print("OFFLINE DRY RUN: online buffer seeded from demonstrations; "
               "this is not a training run that produces a usable policy")
-        from .buffers import load_demo_transitions, populate
+        from .buffers import load_demo_transitions
 
-        populate(learner.online_store, load_demo_transitions(args.demos), spec)
+        # Through the ingest store, not online_store directly: with an outcome
+        # split the undivided buffer is never sampled from, so seeding it would
+        # leave the sampler permanently un-ready.
+        learner.online_ingest_store().batch_insert(
+            load_demo_transitions(args.demos)
+        )
     else:
         from .transport import start_learner_server
 
@@ -288,7 +406,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             metrics.log_episode(payload)
 
         server = start_learner_server(
-            learner.online_store,
+            learner.online_data_store(
+                on_warning=lambda m: print(f"warning: {m}", file=sys.stderr)
+            ),
             learner.demo_store,
             port=args.port,
             broadcast_port=args.broadcast_port,
@@ -297,6 +417,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"serving actor link on {args.host}:{args.port} "
               f"(broadcast {args.broadcast_port})")
         print(f"waiting for data: {learner.waiting_on()}")
+        if args.online_success_fraction is not None:
+            print("  NOTE: --online-success-fraction is a target, not a gate. "
+                  "Until the policy has produced enough successes, the online "
+                  "half is drawn from whatever exists and the log says "
+                  "DEGRADED; the mix converges to the requested one as the "
+                  "success buffer fills.")
         learner.wait_until_ready(
             on_wait=lambda why: print(f"still waiting: {why}", flush=True)
         )
@@ -319,12 +445,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         losses = {k: round(v, 4) for k, v in info.items() if "loss" in k}
         print(f"step {step}: {losses}")
         metrics.log_train(step, info)
+        if learner.reward_shaper is not None:
+            metrics.log_scalars(step, learner.reward_shaper.drain_stats())
+        if learner.sampler.degraded:
+            eff_s, eff_f = learner.sampler.effective_split()
+            print(f"  online mix DEGRADED: {eff_s} success + {eff_f} failure "
+                  f"(target {learner.sampler.success_batch}/"
+                  f"{learner.sampler.failure_batch}) -- not enough of one outcome yet")
         metrics.log_buffers(
             step,
-            online=len(learner.online_store),
+            online=learner.online_size,
             demo=len(learner.demo_store),
             promoted=learner.promoter.promoted_count,
             promotion_median=learner.promoter.median,
+            **({
+                "augmented": len(learner.aug_store),
+                "augmented_generated": worker.stats.transitions,
+                "augmented_rejected": worker.stats.rejected,
+            } if worker is not None else {}),
         )
 
     publish = server.publish_network if server is not None else None
@@ -340,6 +478,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except KeyboardInterrupt:
         print("\naborted")
     finally:
+        if worker is not None:
+            saved = worker.stop()
+            print(worker.describe())
+            if saved is not None:
+                print(f"augmented episodes written up to {saved}")
         metrics.close()
         try:
             path = learner.save_checkpoint()

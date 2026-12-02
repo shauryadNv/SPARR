@@ -16,6 +16,7 @@ from __future__ import annotations
 import pytest
 
 from sparr_phase2_residual.collector_node import Phase2CollectorNode
+from sparr_phase2_residual.curriculum import Curriculum
 from sparr_phase2_residual.retry import RetryPolicy
 
 
@@ -43,6 +44,8 @@ def node():
     instance._targets = _Targets()
     instance._repeat_targets = None
     instance._rejected_before_rollout = False
+    # Off, so these tests exercise the retry path alone.
+    instance._curriculum = Curriculum(enabled=False)
     logger = _Logger()
     instance.get_logger = lambda: logger  # type: ignore[method-assign]
     return instance

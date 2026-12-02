@@ -71,6 +71,53 @@ class TimedPoseTrajectory:
         return int(now_ns) >= self.start_time_ns + self.duration_ns
 
 
+@dataclass(frozen=True)
+class PoseSequenceTrajectory:
+    """Plays flange poses in order, one every ``step_ns``, interpolating between them.
+
+    Has the interface of :class:`TimedPoseTrajectory` (``start``, ``goal``,
+    ``sample``, ``complete``), so the reset machinery can run either.
+    """
+
+    poses: tuple[Pose, ...]
+    start_time_ns: int
+    step_ns: int
+
+    def __post_init__(self) -> None:
+        if len(self.poses) < 2:
+            raise ValueError("a pose sequence needs at least two poses")
+        if self.start_time_ns < 0:
+            raise ValueError("start_time_ns must be non-negative")
+        if self.step_ns <= 0:
+            raise ValueError("step_ns must be positive")
+
+    @property
+    def start(self) -> Pose:
+        return self.poses[0]
+
+    @property
+    def goal(self) -> Pose:
+        return self.poses[-1]
+
+    @property
+    def duration_ns(self) -> int:
+        return self.step_ns * (len(self.poses) - 1)
+
+    def sample(self, now_ns: int) -> Pose:
+        position = (int(now_ns) - self.start_time_ns) / self.step_ns
+        position = min(float(len(self.poses) - 1), max(0.0, position))
+        index = min(int(position), len(self.poses) - 2)
+        alpha = position - index
+        first, second = self.poses[index], self.poses[index + 1]
+        return Pose(
+            first.position + alpha * (second.position - first.position),
+            quaternion_slerp_xyzw(first.quaternion_xyzw, second.quaternion_xyzw, alpha),
+        )
+
+    def complete(self, now_ns: int) -> bool:
+        return int(now_ns) >= self.start_time_ns + self.duration_ns
+
+
 def pose_error(current: Pose, goal: Pose) -> tuple[float, float]:
     """Return translation metres and shortest orientation radians."""
 

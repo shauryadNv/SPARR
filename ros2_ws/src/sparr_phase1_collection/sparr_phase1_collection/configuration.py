@@ -291,9 +291,21 @@ class TrialControlConfig:
     position_tolerance_m: Optional[float] = None
     orientation_tolerance_rad: Optional[float] = None
     stable_steps: Optional[int] = None
+    #: Optional preset for teach_reset_pose, so unattended sessions can start
+    #: without an operator: the reset flange pose and the flange-to-TCP
+    #: transform, as a session records them in each trial's
+    #: taught_reset_flange_pose_world_xyzw and flange_to_controller_tcp_xyzw.
+    #: Both or neither. teach_reset_pose still overrides them.
+    reset_flange_pose_world_xyzw: Optional[tuple[float, ...]] = None
+    flange_to_tcp_xyzw: Optional[tuple[float, ...]] = None
 
     #: Fields for which ``None`` is a valid setting, not a placeholder.
-    OPTIONAL_FIELDS = ("max_lateral_offset_m", "retraction_clearance_m")
+    OPTIONAL_FIELDS = (
+        "max_lateral_offset_m",
+        "retraction_clearance_m",
+        "reset_flange_pose_world_xyzw",
+        "flange_to_tcp_xyzw",
+    )
 
     @property
     def has_placeholders(self) -> bool:
@@ -433,6 +445,16 @@ class CollectionConfig:
         if retraction is not None:
             trial_control_data["retraction_offset_world_m"] = _triple(
                 retraction, "trial_control.retraction_offset_world_m"
+            )
+        for key in ("reset_flange_pose_world_xyzw", "flange_to_tcp_xyzw"):
+            if trial_control_data.get(key) is not None:
+                trial_control_data[key] = _pose7(trial_control_data[key], f"trial_control.{key}")
+        if (trial_control_data.get("reset_flange_pose_world_xyzw") is None) != (
+            trial_control_data.get("flange_to_tcp_xyzw") is None
+        ):
+            raise ConfigurationError(
+                "trial_control.reset_flange_pose_world_xyzw and flange_to_tcp_xyzw "
+                "must be given together"
             )
         trial_control = TrialControlConfig(**trial_control_data)
         runtime = RuntimeConfig(**dict(_mapping(data.get("runtime", {}), "runtime")))

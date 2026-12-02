@@ -29,11 +29,67 @@ PHASE2_CONFIG=${SPARR_PHASE2_CONFIG:-${REPO}/phase2_live.yaml}
 DEMOS=${SPARR_DEMOS:-${REPO}/data/demos.pkl}
 PHASE1_DATA=${SPARR_PHASE1_DATA:-${REPO}/data/phase1}
 RUNS=${SPARR_PHASE2_RUNS:-${REPO}/data/runs/latest}
+INTERVENTION_LIBRARY=${SPARR_INTERVENTION_LIBRARY:-${REPO}/data/interventions/library.npz}
 
 LIVE_ENV="${REPO}/docker/phase2/container/live-env.sh"
 ENTRYPOINT=/usr/local/lib/sparr-image/entrypoint.sh
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
+
+# Run folders keep every learner launch. Each 'learner' start (without
+# --resume) gets its own <run>/<UTC timestamp>/ subfolder holding that launch's
+# checkpoints, TensorBoard logs, actor params and robot sessions, and
+# <run>/current links to the newest one. Reusing a run name therefore never
+# overwrites an earlier launch. A run folder from before this layout
+# (checkpoints at its top level, no 'current') is left untouched and treated
+# as a single launch.
+[[ ${RUNS} = /* ]] || RUNS="${REPO}/${RUNS}"
+LAUNCH_RE='^[0-9]{8}T[0-9]{6}Z$'
+
+# The launch a run-folder argument means: <dir>/current when the folder has
+# launches, otherwise the folder itself (a launch, or an older-layout run).
+# Printed as a physical path, so later launches cannot change what it names.
+resolve_launch() {
+  local dir=$1
+  [[ ${dir} = /* ]] || dir="${REPO}/${dir}"
+  if [[ -e ${dir}/current ]]; then
+    (cd "${dir}/current" && pwd -P)
+  else
+    echo "${dir}"
+  fi
+}
+
+# Create a new launch folder under run folder $1, point 'current' at it, and
+# print its path.
+new_launch() {
+  local run=$1 stamp
+  [[ ! -e ${run}/current || -L ${run}/current ]] ||
+    fail "${run}/current exists and is not a link; move it aside first"
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  while [[ -e ${run}/${stamp} ]]; do  # two launches within one second
+    sleep 1
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  done
+  mkdir -p "${run}/${stamp}"
+  ln -sfn "${stamp}" "${run}/current"
+  echo "${run}/${stamp}"
+}
+
+# A params file as its physical path, so recordings never store .../current/...
+physical_path() {
+  echo "$(cd "$(dirname "$1")" && pwd -P)/${1##*/}"
+}
+
+# Default output folder for 'eval'/'showcase': data/<kind>/<run>/<params stem>,
+# with the launch folder added (<run>/<launch>/<stem>) when the params come
+# from a launch subfolder.
+params_out_dir() {
+  local kind=$1 params=$2 parent name stem=${2##*/}
+  parent=$(dirname "${params}")
+  name=$(basename "${parent}")
+  [[ ${name} =~ ${LAUNCH_RE} ]] && name="$(basename "$(dirname "${parent}")")/${name}"
+  echo "${REPO}/data/${kind}/${name}/${stem%.pkl}"
+}
 
 [[ -n ${ROBOT_SN} ]] || fail "no robot serial: set robot.serial in ${CONFIG} or SPARR_ROBOT_SN"
 
@@ -49,7 +105,30 @@ Phase 2 session -- Phase 1 collection with a learned residual.
                                 convert Phase 1 recordings -> demonstrations.
                                 src is any mix of .h5 files and directories of
                                 them; it defaults to \$SPARR_PHASE1_DATA.
-  session.sh learner [args...]  TERMINAL 1: RLPD learner (no robot, no ROS)
+  session.sh learner [args...]  TERMINAL 1: RLPD learner (no robot, no ROS).
+                                Each start makes a new launch folder
+                                \$SPARR_PHASE2_RUNS/<UTC timestamp>/ and points
+                                \$SPARR_PHASE2_RUNS/current at it, so reusing a
+                                run name keeps earlier launches. --resume
+                                continues the current launch instead.
+  session.sh augment [src ...] --count N [-o out.pkl] [args...]
+                                offline form of residual.augmentation:
+                                augment successful episodes in demo .pkl files
+                                or .h5 recordings into a demo-format pickle
+                                (default \$SPARR_DEMOS -> data/augmented.pkl)
+  session.sh interventions build [src ...] [-o lib.npz]
+                                mine training runs for the automated-intervention
+                                library (default: \$SPARR_PHASE1_DATA and the
+                                run's sessions -> \$SPARR_INTERVENTION_LIBRARY)
+  session.sh interventions show [lib.npz]
+  session.sh interventions dry-run <rec.h5> <trial> [--method M]
+                                the recovery a recorded trial would get, as the
+                                commanded path (no robot, nothing sent)
+  session.sh curriculum [rec.h5|dir ...] [--window N] [--method regions|continuous]
+                                failure_curriculum's analysis of recorded
+                                sessions: failure modes, where they concentrate
+                                and the plan they lead to (default: the run's
+                                sessions; demo replays are skipped)
 
   session.sh robot              TERMINAL 2: Flexiv driver
   session.sh camera [name] [fps]  TERMINAL 3: RealSense driver for one
@@ -60,19 +139,40 @@ Phase 2 session -- Phase 1 collection with a learned residual.
                                 trial index N instead of 0, to extend an
                                 earlier session of the same seed/config
                                 mode = shadow (default) | live
-                                recordings go to \$SPARR_PHASE2_RUNS/sessions
+                                recordings go to \$SPARR_PHASE2_RUNS/current/sessions
+                                (start the learner first)
 
   session.sh export <run-dir> [all|N,N...]
                                 turn learner checkpoints into robot-loadable
-                                <run-dir>/actor_params_step<N>.pkl (default all)
+                                <launch>/actor_params_step<N>.pkl (default all).
+                                <run-dir> is a run folder (its current launch)
+                                or one launch folder <run>/<timestamp>.
   session.sh eval <params.pkl> [--out DIR] [--stochastic] [--shadow] [--resume N]
                                 TERMINAL 4, instead of 'collect': run a trained
                                 residual on the robot. No yaml edits: the
                                 residual is forced active + deterministic, no
                                 learner, no promotion, no retry. Recordings go
-                                to data/eval/<run>/<params>/ unless --out.
+                                to data/eval/<run>/<launch>/<params>/ unless
+                                --out (data/eval/<run>/<params>/ for runs from
+                                before launch folders).
                                 Live by default (needs SPARR_ALLOW_LIVE);
                                 --shadow records without commanding the robot.
+                                Watch it with:  session.sh showcase-view
+  session.sh showcase <params.pkl> --conditions FILE [--out DIR] [--resume N]
+                                TERMINAL 4, like 'eval', but attempt N runs
+                                condition N mod len(FILE) from a fixed list of
+                                start/socket offsets, the session never reaches
+                                target_successes, and each step's base/residual
+                                actions are published for showcase-view.
+                                Recordings go to data/showcase/<run>/<launch>/<params>/.
+                                Drive it with:  session.sh run 0 --yes
+  session.sh showcase-view [--conditions FILE] [--first-attempt N] [--position X,Y] [--fullscreen] [--tall]
+                                live window for 'eval' or 'showcase': both
+                                wrist cameras, base/residual/executed actions,
+                                force/torque, each trial's start offset and
+                                socket noise, and the running success count
+                                (needs an X display). Pass --first-attempt N
+                                when the session was started with --resume N.
 
   session.sh teach              teach the reset pose (do this once)
   session.sh run [N] [--yes]    run trials back to back
@@ -109,6 +209,7 @@ Environment overrides:
   SPARR_PHASE2_CONFIG     (default ${PHASE2_CONFIG})
   SPARR_DEMOS             (default ${DEMOS})
   SPARR_PHASE2_RUNS       (default ${RUNS})
+  SPARR_INTERVENTION_LIBRARY (default ${INTERVENTION_LIBRARY})
   SPARR_ROS_DOMAIN_ID     (default ${ROS_DOMAIN_ID_VALUE})
   SPARR_ROBOT_SN          (default: robot.serial from the config; now ${ROBOT_SN})
 EOF
@@ -128,6 +229,7 @@ in_container() {
   docker exec "${tty_flags[@]}" \
     --env "SPARR_REPO=${REPO}" \
     --env "SPARR_PHASE2_CONFIG=${PHASE2_CONFIG}" \
+    --env "ROS_DOMAIN_ID=${ROS_DOMAIN_ID_VALUE}" \
     "${CONTAINER}" \
     "${ENTRYPOINT}" "${LIVE_ENV}" "$@"
 }
@@ -255,19 +357,85 @@ cmd_demos() {
     }
 }
 
+cmd_augment() {
+  require_running
+  local out=${REPO}/data/augmented.pkl
+  local -a sources=() extra=()
+  while (( $# )); do
+    case $1 in
+      -o|--output) [[ -n ${2:-} ]] || fail "${1} needs a path"; out=$2; shift 2 ;;
+      -*)          extra+=("$1"); shift
+                   # pass option values through untouched
+                   while (( $# )) && [[ $1 != -* ]] && [[ ! -e $1 ]]; do extra+=("$1"); shift; done ;;
+      *)           sources+=("$1"); shift ;;
+    esac
+  done
+  (( ${#sources[@]} )) || sources=("${DEMOS}")
+  mkdir -p "$(dirname "${out}")"
+  in_container python3 -m sparr_phase2_residual.augment_cli \
+    "${sources[@]}" --output "${out}" \
+    --config "${PHASE2_CONFIG}" --phase1-config "${CONFIG}" "${extra[@]}"
+}
+
+cmd_interventions() {
+  require_running
+  local sub=${1:-}
+  shift || true
+  local -a args=("$@") extra=()
+  has() {  # whether any of the given flags was passed
+    local a n
+    for a in "${args[@]}"; do for n in "$@"; do [[ $a == "$n" ]] && return 0; done; done
+    return 1
+  }
+  case ${sub} in
+    build)
+      (( ${#args[@]} )) && [[ ${args[0]} != -* ]] || args=("${PHASE1_DATA}" "$(resolve_launch "${RUNS}")/sessions" "${args[@]}")
+      has -o --out || extra=(--out "${INTERVENTION_LIBRARY}") ;;
+    show)
+      (( ${#args[@]} )) || args=("${INTERVENTION_LIBRARY}") ;;
+    dry-run)
+      has --library || extra+=(--library "${INTERVENTION_LIBRARY}")
+      has --config || extra+=(--config "${PHASE2_CONFIG}") ;;
+    *) fail "usage: ${0##*/} interventions build|show|dry-run ... (see ${0##*/} help)" ;;
+  esac
+  in_container python3 -m sparr_phase2_residual.interventions.cli \
+    "${sub}" "${args[@]}" "${extra[@]}"
+}
+
+cmd_curriculum() {
+  require_running
+  local -a args=("$@") extra=()
+  (( ${#args[@]} )) && [[ ${args[0]} != -* ]] || args=("$(resolve_launch "${RUNS}")/sessions" "${args[@]}")
+  local a
+  for a in "${args[@]}"; do [[ $a == --config ]] && break; done
+  [[ ${a:-} == --config ]] || extra=(--config "${PHASE2_CONFIG}")
+  in_container python3 -m sparr_phase2_residual.failure_curriculum.cli \
+    analyze "${args[@]}" "${extra[@]}"
+}
+
 cmd_learner() {
   require_running
   [[ -f ${DEMOS} ]] ||
     fail "no demonstrations at ${DEMOS}; run: ${0##*/} demos"
+  local a resume=0 launch
+  for a in "$@"; do [[ ${a} == --resume ]] && resume=1; done
   mkdir -p "${RUNS}"
+  if (( resume )); then
+    # Continue the newest launch (or an older-layout run folder) in place.
+    launch=$(resolve_launch "${RUNS}")
+  else
+    launch=$(new_launch "${RUNS}")
+  fi
   echo "Learner starting. No robot, no ROS -- ZeroMQ on 5588/5589."
   echo "  demonstrations: ${DEMOS}"
-  echo "  checkpoints:    ${RUNS}"
+  echo "  run folder:     ${RUNS}"
+  echo "  this launch:    ${launch}$( ((resume)) && echo "  (resumed)")"
   echo
   in_container python3 -m sparr_phase2_residual.learner_main \
     --demos "${DEMOS}" \
-    --checkpoint-dir "${RUNS}" \
+    --checkpoint-dir "${launch}" \
     --config "${PHASE2_CONFIG}" \
+    --phase1-config "${CONFIG}" \
     "$@"
 }
 
@@ -311,8 +479,9 @@ cmd_collect() {
     --config "${CONFIG}" --mode "${mode}" --wait-for-ros ||
     fail "preflight failed -- fix the reported problems before collecting"
   echo
-  local out="${RUNS}/sessions"
-  [[ ${out} = /* ]] || out="${REPO}/${out}"
+  # The learner's current launch; start the learner first so this is its folder.
+  local out
+  out="$(resolve_launch "${RUNS}")/sessions"
   echo "Phase 2 collector starting in ${mode} mode.  Ctrl-C for a clean close."
   echo "  recordings: ${out}"
   in_container python3 -m sparr_phase2_residual.main --ros-args \
@@ -329,10 +498,14 @@ cmd_export() {
   require_running
   local run=${1:-} steps=${2:-all}
   [[ -n ${run} ]] || fail "usage: ${0##*/} export <run-dir> [all|N,N...]"
+  [[ ${run} = /* ]] || run="${REPO}/${run}"
   [[ -d ${run} ]] || fail "no such run directory: ${run}"
+  run=$(resolve_launch "${run}")
+  echo "Exporting checkpoints of ${run}"
   in_container python3 -m sparr_phase2_residual.learner_main \
     --checkpoint-dir "${run}" \
     --config "${PHASE2_CONFIG}" \
+    --phase1-config "${CONFIG}" \
     --no-tensorboard \
     --export-steps "${steps}"
 }
@@ -356,10 +529,8 @@ cmd_eval() {
     fail "usage: ${0##*/} eval <actor_params.pkl> [--out DIR] [--stochastic] [--shadow] [--resume N]"
   [[ ${params} = /* ]] || params="${REPO}/${params}"
   [[ -f ${params} ]] || fail "no actor params at ${params}; make one with: ${0##*/} export <run-dir>"
-  if [[ -z ${out} ]]; then
-    local stem=${params##*/}
-    out="${REPO}/data/eval/$(basename "$(dirname "${params}")")/${stem%.pkl}"
-  fi
+  params=$(physical_path "${params}")
+  [[ -n ${out} ]] || out=$(params_out_dir eval "${params}")
   [[ ${out} = /* ]] || out="${REPO}/${out}"
   if [[ ${mode} == live && ${SPARR_ALLOW_LIVE:-} != "${ROBOT_SN}" ]]; then
     fail "eval drives the robot and needs an explicit opt-in: SPARR_ALLOW_LIVE=${ROBOT_SN} ${0##*/} eval ..."
@@ -373,6 +544,7 @@ cmd_eval() {
   echo "Evaluating ${params}"
   echo "  recordings: ${out}"
   echo "  start/socket randomization: from ${CONFIG##*/} (randomization:)"
+  echo "  view it:    ${0##*/} showcase-view$( ((first_attempt)) && echo " --first-attempt ${first_attempt}")"
   echo
   in_container python3 -m sparr_phase2_residual.main --ros-args \
     -p "config_path:=${CONFIG}" \
@@ -383,7 +555,88 @@ cmd_eval() {
     -p "output_directory_override:=${out}" \
     -p "eval_params_path:=${params}" \
     -p "eval_stochastic:=${stochastic}" \
+    -p "publish_action_trace:=true" \
     -p use_sim_time:=false
+}
+
+# A fixed-checkpoint evaluation that cycles through a fixed list of conditions
+# without end, for demonstrations.
+cmd_showcase() {
+  require_running
+  local params="" conditions="" out="" first_attempt=0
+  while (( $# )); do
+    case $1 in
+      --conditions) [[ -n ${2:-} ]] || fail "--conditions needs a JSON file"; conditions=$2; shift 2 ;;
+      --out)        [[ -n ${2:-} ]] || fail "--out needs a directory"; out=$2; shift 2 ;;
+      --resume)     [[ ${2:-} =~ ^[0-9]+$ ]] || fail "--resume needs a trial index"
+                    first_attempt=$2; shift 2 ;;
+      -*)           fail "unknown showcase option: $1" ;;
+      *)            [[ -z ${params} ]] || fail "only one params file, got '${params}' and '$1'"
+                    params=$1; shift ;;
+    esac
+  done
+  [[ -n ${params} && -n ${conditions} ]] ||
+    fail "usage: ${0##*/} showcase <actor_params.pkl> --conditions FILE [--out DIR] [--resume N]"
+  [[ ${params} = /* ]] || params="${REPO}/${params}"
+  [[ ${conditions} = /* ]] || conditions="${REPO}/${conditions}"
+  [[ -f ${params} ]] || fail "no actor params at ${params}"
+  [[ -f ${conditions} ]] || fail "no conditions file at ${conditions}"
+  params=$(physical_path "${params}")
+  [[ -n ${out} ]] || out=$(params_out_dir showcase "${params}")
+  [[ ${out} = /* ]] || out="${REPO}/${out}"
+  [[ ${SPARR_ALLOW_LIVE:-} == "${ROBOT_SN}" ]] ||
+    fail "showcase drives the robot and needs an explicit opt-in: SPARR_ALLOW_LIVE=${ROBOT_SN} ${0##*/} showcase ..."
+
+  # The live config with target_successes out of reach, so the session (and
+  # 'run 0') keeps going. Written beside it so its relative paths still resolve.
+  local config="${CONFIG%.yaml}.showcase.yaml"
+  sed -E 's/^([[:space:]]*target_successes:).*/\1 1000000000/' "${CONFIG}" >"${config}"
+  grep -Eq '^[[:space:]]*target_successes: 1000000000$' "${config}" ||
+    fail "could not set recording.target_successes in ${config}"
+
+  echo "Preflight (live)..."
+  in_container ros2 run sparr_phase1_collection sparr_phase1_preflight \
+    --config "${config}" --mode live --wait-for-ros ||
+    fail "preflight failed -- fix the reported problems before running"
+  echo
+  echo "Showcase of ${params}"
+  echo "  conditions: ${conditions}"
+  echo "  recordings: ${out}"
+  echo "  drive it:   ${0##*/} run 0 --yes      view it: ${0##*/} showcase-view --conditions ${conditions}"
+  echo
+  in_container python3 -m sparr_phase2_residual.main --ros-args \
+    -p "config_path:=${config}" \
+    -p "phase2_config_path:=${PHASE2_CONFIG}" \
+    -p "execution_mode_override:=live" \
+    -p "repository_root:=${REPO}" \
+    -p "first_attempt_index:=${first_attempt}" \
+    -p "output_directory_override:=${out}" \
+    -p "eval_params_path:=${params}" \
+    -p "eval_stochastic:=false" \
+    -p "fixed_conditions_path:=${conditions}" \
+    -p "publish_action_trace:=true" \
+    -p use_sim_time:=false
+}
+
+cmd_showcase_view() {
+  require_running
+  local display
+  display=$(x_display)
+  docker rm -f "${WATCH_CONTAINER}-showcase" >/dev/null 2>&1 || true
+  docker run --rm -it --name "${WATCH_CONTAINER}-showcase" \
+    --network host \
+    --ipc=host \
+    --volume /tmp/.X11-unix:/tmp/.X11-unix \
+    --volume "${REPO}:${REPO}" \
+    --workdir "${REPO}" \
+    --user "$(id -u):$(id -g)" \
+    --env "DISPLAY=${display}" \
+    --env HOME=/tmp/sparr_home \
+    --env "ROS_DOMAIN_ID=${ROS_DOMAIN_ID_VALUE}" \
+    --env "SPARR_CONFIG=${CONFIG}" \
+    --entrypoint "${ENTRYPOINT}" \
+    "${IMAGE_TAG}" \
+    python3 "${REPO}/docker/phase2/container/showcase-view.py" "$@"
 }
 
 # Camera viewers as in docker/phase1/session.sh.
@@ -502,11 +755,16 @@ case ${1:-} in
   status)  cmd_status ;;
   demos)   shift; cmd_demos "$@" ;;
   learner) shift; cmd_learner "$@" ;;
+  augment) shift; cmd_augment "$@" ;;
+  interventions) shift; cmd_interventions "$@" ;;
+  curriculum) shift; cmd_curriculum "$@" ;;
   robot)   cmd_robot ;;
   camera)  shift; cmd_camera "${1:-wrist_1}" "${2:-}" ;;
   collect) shift; cmd_collect "${1:-shadow}" "${2:-0}" ;;
   export)  shift; cmd_export "$@" ;;
   eval)    shift; cmd_eval "$@" ;;
+  showcase) shift; cmd_showcase "$@" ;;
+  showcase-view) shift; cmd_showcase_view "$@" ;;
   shell)   require_running; shift; in_container bash "$@" ;;
   teach)   service_call teach_reset_pose ;;
   trial)   service_call start_trial ;;
