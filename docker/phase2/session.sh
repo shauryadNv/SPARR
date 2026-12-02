@@ -165,6 +165,11 @@ Phase 2 session -- Phase 1 collection with a learned residual.
                                 Live by default (needs SPARR_ALLOW_LIVE);
                                 --shadow records without commanding the robot.
                                 Watch it with:  session.sh showcase-view
+  session.sh base [--out DIR] [--shadow] [--resume N]
+                                TERMINAL 4, instead of 'collect'/'eval': the base
+                                policy alone (the Phase 1 collector, no residual),
+                                for base-only latency experiments. Recordings go
+                                to the Phase 1 config's folder unless --out.
   session.sh showcase <params.pkl> --conditions FILE [--out DIR] [--resume N]
                                 TERMINAL 4, like 'eval', but attempt N runs
                                 condition N mod len(FILE) from a fixed list of
@@ -197,6 +202,10 @@ Phase 2 session -- Phase 1 collection with a learned residual.
   session.sh latency-report <dir>
                                 Camera/robot latency and sync from the Pilot
                                 traces under <dir> (recorded with SPARR_PILOT=1).
+  session.sh metrics <dir or .h5>... [--retrospective] [--csv F] [--trials-csv F]
+                                Success rate, cycle time, smoothness, force and
+                                timing per condition (one per folder);
+                                --retrospective relates timing to success.
   session.sh validate [path]    Phase 2 KPIs: control rate, action fidelity,
                                 shadow integrity, success rate, cycle time
   session.sh verify             environment, transport, control-budget and
@@ -574,6 +583,45 @@ cmd_eval() {
     -p use_sim_time:=false
 }
 
+# The base policy alone: the Phase 1 collector, run from this container so the
+# same SPARR_LATENCY / SPARR_PILOT settings apply as for 'collect' and 'eval'.
+cmd_base() {
+  require_running
+  local out="" mode=live first_attempt=0
+  while (( $# )); do
+    case $1 in
+      --out)    [[ -n ${2:-} ]] || fail "--out needs a directory"; out=$2; shift 2 ;;
+      --shadow) mode=shadow; shift ;;
+      --resume) [[ ${2:-} =~ ^[0-9]+$ ]] || fail "--resume needs a trial index"
+                first_attempt=$2; shift 2 ;;
+      *)        fail "unknown base option: $1" ;;
+    esac
+  done
+  if [[ ${mode} == live && ${SPARR_ALLOW_LIVE:-} != "${ROBOT_SN}" ]]; then
+    fail "base drives the robot and needs an explicit opt-in: SPARR_ALLOW_LIVE=${ROBOT_SN} ${0##*/} base ..."
+  fi
+  local out_args=()
+  if [[ -n ${out} ]]; then
+    [[ ${out} = /* ]] || out="${REPO}/${out}"
+    out_args=(-p "output_directory_override:=${out}")
+  fi
+  echo "Preflight (${mode})..."
+  in_container ros2 run sparr_phase1_collection sparr_phase1_preflight \
+    --config "${CONFIG}" --mode "${mode}" --wait-for-ros ||
+    fail "preflight failed -- fix the reported problems before collecting"
+  echo
+  echo "Base policy alone (Phase 1 collector) in ${mode} mode.  Ctrl-C for a clean close."
+  [[ -n ${out} ]] && echo "  recordings: ${out}"
+  in_container ros2 run sparr_phase1_collection sparr_phase1_collector --ros-args \
+    -p "config_path:=${CONFIG}" \
+    -p "execution_mode_override:=${mode}" \
+    -p "repository_root:=${REPO}" \
+    -p "first_attempt_index:=${first_attempt}" \
+    "${out_args[@]}" \
+    "${LATENCY_ARGS[@]}" \
+    -p use_sim_time:=false
+}
+
 # A fixed-checkpoint evaluation that cycles through a fixed list of conditions
 # without end, for demonstrations.
 cmd_showcase() {
@@ -760,6 +808,13 @@ cmd_latency_report() {
   in_container python3 -m sparr_phase1_collection.latency_report "${args[@]}"
 }
 
+# Success, cycle time, smoothness and timing per condition, from recordings.
+cmd_metrics() {
+  require_running
+  [[ $# -ge 1 ]] || fail "usage: ${0##*/} metrics <session folder or .h5>... [--group-by folder|file] [--csv F] [--trials-csv F] [--json] [--retrospective]"
+  in_container python3 -m sparr_phase1_collection.experiment_metrics "$@"
+}
+
 cmd_test() {
   require_running
   in_container bash -lc "cd '${REPO}/ros2_ws/src/sparr_phase2_residual' && \
@@ -790,6 +845,7 @@ case ${1:-} in
   collect) shift; cmd_collect "${1:-shadow}" "${2:-0}" ;;
   export)  shift; cmd_export "$@" ;;
   eval)    shift; cmd_eval "$@" ;;
+  base)    shift; cmd_base "$@" ;;
   showcase) shift; cmd_showcase "$@" ;;
   showcase-view) shift; cmd_showcase_view "$@" ;;
   shell)   require_running; shift; in_container bash "$@" ;;
@@ -807,6 +863,7 @@ case ${1:-} in
   validate) shift; cmd_validate "${1:-}" ;;
   verify)  shift; cmd_verify "$@" ;;
   latency-report) shift; cmd_latency_report "$@" ;;
+  metrics) shift; cmd_metrics "$@" ;;
   test)    cmd_test ;;
   rebuild) cmd_rebuild ;;
   ""|-h|--help|help) usage ;;

@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import math
 import os
 from pathlib import Path
+import random
 import threading
 import time
 from typing import Any, Mapping, Optional
@@ -223,6 +224,9 @@ class Phase1CollectorNode(Node):
     # __init__ (as the unit tests do) behaves as with both switched off.
     _latency = latency.LatencyInjectionConfig()
     _state_history: "latency.StateHistory | None" = None
+    _latency_rng: "random.Random | None" = None
+    _latency_discarded_action_count = 0
+    _latency_delayed_tick_count = 0
     _pilot: "pilot_bridge.PilotBridge | None" = None
     _pilot_trial_name = ""
 
@@ -412,10 +416,11 @@ class Phase1CollectorNode(Node):
         #: Injected observation latency (see latency_injection.py).
         self._latency = config.latency_injection
         self._state_history: latency.StateHistory | None = None
-        if self._latency.enabled:
+        if self._latency.needs_state_history:
             self._state_history = latency.StateHistory(
                 self._latency.max_ns + int(0.5e9)
             )
+        self._latency_rng = random.Random(self._latency.seed)
         self.get_logger().info(latency.describe(self._latency))
         #: Pilot timing trace (see pilot_bridge.py); None when off.
         self._pilot: pilot_bridge.PilotBridge | None = None
@@ -1301,11 +1306,48 @@ class Phase1CollectorNode(Node):
         return build_action_trace(
             raw_mean=sample.raw_mean,
             raw_sample=sample.raw_sample,
-            observed_flange_pose=bundle.snapshot.anchor_pose,
+            observed_flange_pose=self._composition_pose(bundle),
             flange_to_tcp=self._flange_to_tcp,
             config=self._action_config,
             deterministic=self._deterministic_inference,
         )
+
+    def _composition_pose(self, bundle: Any) -> Any:
+        """The flange pose a policy action is applied to.
+
+        The observed pose, which latency injection may have delayed, unless
+        ``latency_injection.compose_on_true_pose`` asks for the newest one.
+        """
+
+        snapshot = bundle.snapshot
+        if self._latency.compose_on_true_pose:
+            snapshot = getattr(bundle, "current_snapshot", None) or snapshot
+        return snapshot.anchor_pose
+
+    def _latency_before_publish(self, tick_start_ns: int) -> tuple[int, bool]:
+        """Injected inference delay and stale-action discard, before a publish.
+
+        Returns the delay slept (ns) and whether the command must be dropped
+        because it would go out too long after its tick started.
+        """
+
+        config = self._latency
+        delay_ns = 0
+        if config.inference_delay_ns > 0:
+            if self._latency_rng is None:
+                self._latency_rng = random.Random(config.seed)
+            if self._latency_rng.random() < config.inference_delay_probability:
+                delay_ns = config.inference_delay_ns
+                time.sleep(delay_ns / 1.0e9)
+                self._latency_delayed_tick_count += 1
+        discarded = (
+            self._mode == "live"
+            and config.stale_action_discard_ns > 0
+            and time.monotonic_ns() - tick_start_ns > config.stale_action_discard_ns
+        )
+        if discarded:
+            self._latency_discarded_action_count += 1
+        return delay_ns, discarded
 
     def _tick_rollout(self) -> None:
         now = time.monotonic_ns()
@@ -1457,10 +1499,13 @@ class Phase1CollectorNode(Node):
             return
         composition_ns = time.monotonic_ns() - composition_start
 
+        injected_delay_ns, discarded = 0, False
+        if self._latency.action_enabled:
+            injected_delay_ns, discarded = self._latency_before_publish(now)
         command_stamp_ns = -1
         published = False
         publish_ns = -1
-        if self._mode == "live":
+        if self._mode == "live" and not discarded:
             publish_start = time.monotonic_ns()
             try:
                 command_stamp_ns = self._publish_tcp_target(
@@ -1487,10 +1532,20 @@ class Phase1CollectorNode(Node):
             writer_queue_depth=self._writer.queue_depth,
             command_published=published,
             command_valid=command_valid,
-            guard_bitmask=0 if published or self._mode == "shadow" else GUARD_COMMAND_PUBLISH,
+            guard_bitmask=(
+                0
+                if published or discarded or self._mode == "shadow"
+                else GUARD_COMMAND_PUBLISH
+            ),
         )
+        if self._latency.action_enabled:
+            # A discarded command is recorded as not published and not valid;
+            # the robot keeps its previous target and the trial goes on.
+            extra = action_record["labels"].setdefault("extra", {})
+            extra["latency_action_discarded"] = bool(discarded)
+            extra["latency_inference_delay_ns"] = np.int64(injected_delay_ns)
         self._append_action(action_record)
-        if self._mode != "shadow" and not published:
+        if self._mode != "shadow" and not published and not discarded:
             self._trial_export_eligible = False
             self._ensure_terminal_observation(
                 valid=False, guard_bitmask=GUARD_COMMAND_PUBLISH, bundle=bundle
@@ -1549,6 +1604,8 @@ class Phase1CollectorNode(Node):
         delay keeps the sample it has now.
         """
 
+        if self._latency.transport:
+            return self._transport_inputs(latest, latest_receive_ns, cameras)
         reference_ns = latest.ros_timestamp_ns
         snapshot, receive_ns = latest, latest_receive_ns
         if self._latency.robot_state_ns > 0 and self._state_history is not None:
@@ -1572,6 +1629,66 @@ class Phase1CollectorNode(Node):
         # skew describe the observation the policy was actually given.
         return snapshot, receive_ns, CameraFrameSet(snapshot.ros_timestamp_ns, tuple(frames))
 
+    def _buffered_frames(self, camera_id: str) -> list[Any]:
+        """One camera's buffered frames, oldest first.
+
+        CameraBuffer only offers a nearest-frame lookup, which can return a
+        frame newer than the target; transport mode needs "at or before".
+        """
+
+        buffer = self._camera_buffer
+        with buffer._lock:
+            return list(buffer._camera_frames(camera_id))
+
+    def _transport_inputs(
+        self,
+        latest: RobotStateSnapshot,
+        latest_receive_ns: int,
+        cameras: CameraFrameSet,
+    ) -> tuple[RobotStateSnapshot, int, CameraFrameSet]:
+        """What the policy observes in transport mode.
+
+        A stream delayed by ``d`` has, at this tick, only the samples stamped
+        at or before ``reference - d``. ``sync: latest`` takes the newest of
+        those per stream. ``sync: aligned`` takes the oldest of those newest
+        stamps as the pivot and, per stream, the available sample nearest it.
+        """
+
+        reference_ns = latest.ros_timestamp_ns
+        robot_limit_ns = reference_ns - self._latency.robot_state_ns
+        history = self._state_history
+        snapshot, receive_ns = latest, latest_receive_ns
+        if history is not None:
+            with self._lock:
+                sample = history.at_or_before(robot_limit_ns)
+            if sample is not None:
+                snapshot, receive_ns = sample.value, sample.receive_monotonic_ns
+        available = []
+        for frame in cameras.frames:
+            limit_ns = reference_ns - self._latency.camera_ns(frame.camera_id)
+            buffered = self._buffered_frames(frame.camera_id)
+            stamps = [candidate.timestamp_ns for candidate in buffered]
+            index = latency.newest_at_or_before(stamps, limit_ns)
+            available.append((buffered, stamps, limit_ns, index, frame))
+        frames = [
+            frame if index is None else buffered[index]
+            for buffered, _, _, index, frame in available
+        ]
+        if self._latency.aligned:
+            pivot_ns = min(
+                snapshot.ros_timestamp_ns, *(frame.timestamp_ns for frame in frames)
+            )
+            if history is not None:
+                with self._lock:
+                    sample = history.nearest_at_or_before(pivot_ns, robot_limit_ns)
+                if sample is not None:
+                    snapshot, receive_ns = sample.value, sample.receive_monotonic_ns
+            frames = []
+            for buffered, stamps, limit_ns, index, frame in available:
+                index = latency.nearest_at_or_before(stamps, pivot_ns, limit_ns)
+                frames.append(frame if index is None else buffered[index])
+        return snapshot, receive_ns, CameraFrameSet(snapshot.ros_timestamp_ns, tuple(frames))
+
     def _make_input_bundle(self, control_tick_ns: int) -> _InputBundle | None:
         latest = self._latest_snapshot
         latest_receive_ns = self._latest_receive_monotonic_ns
@@ -1586,7 +1703,7 @@ class Phase1CollectorNode(Node):
         guard = self._state_guard.evaluate(latest, self.get_clock().now().nanoseconds)
         camera_validity, camera_pair_valid, skew_valid = self._camera_status(cameras)
         snapshot, receive_ns = latest, latest_receive_ns
-        if self._latency.enabled:
+        if self._latency.streams_enabled:
             snapshot, receive_ns, cameras = self._delayed_inputs(
                 latest, latest_receive_ns, cameras
             )
@@ -1622,7 +1739,7 @@ class Phase1CollectorNode(Node):
             camera_validity=camera_validity,
             policy_input_valid=policy_input_valid,
         )
-        if self._latency.enabled:
+        if self._latency.streams_enabled:
             # The undelayed state, so the injected delay can be checked offline.
             extra = record.setdefault("extra", {})
             extra["latency_reference_ros_stamp_ns"] = np.int64(latest.ros_timestamp_ns)
@@ -1705,6 +1822,7 @@ class Phase1CollectorNode(Node):
                     "attempt_index": int(self._attempt_index),
                     "control_rate_hz": float(self._config.policy.control_rate_hz),
                     **self._latency.as_attrs(),
+                    **self._latency.setting_attrs(),
                 },
             )
             if self._pilot.trace_length() >= pilot_bridge.PL_MAX_TRACE_ENTRIES:
@@ -1996,6 +2114,8 @@ class Phase1CollectorNode(Node):
         self._hold_guard_bits = 0
         self._last_frame_stamp_ns = {}
         self._repeated_frame_counts = {}
+        self._latency_discarded_action_count = 0
+        self._latency_delayed_tick_count = 0
 
     def _sync_trial_attrs(self) -> dict[str, Any]:
         """Per-trial synchronisation accounting written alongside the labels."""
@@ -2008,8 +2128,11 @@ class Phase1CollectorNode(Node):
             attrs[f"{camera.name}_repeated_frame_count"] = int(
                 self._repeated_frame_counts.get(camera.name, 0)
             )
-        if self._latency.enabled:
+        if self._latency.enabled or self._latency.compose_on_true_pose:
             attrs.update(self._latency.as_attrs())
+            attrs.update(self._latency.setting_attrs())
+            attrs["latency_discarded_action_count"] = int(self._latency_discarded_action_count)
+            attrs["latency_delayed_tick_count"] = int(self._latency_delayed_tick_count)
         return attrs
 
     def _finish_trial(

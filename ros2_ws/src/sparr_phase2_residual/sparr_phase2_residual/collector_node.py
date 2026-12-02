@@ -145,9 +145,13 @@ class Phase2CollectorNode(Phase1CollectorNode):
         self._tick_intervention: Optional[tuple[int, str]] = None
         self._good_pose_message: Any = None
         self._good_state_fn: Any = None
-        if self._interventions.enabled and self._latency.enabled:
+        if self._interventions.enabled and (
+            self._latency.enabled or self._latency.compose_on_true_pose
+        ):
             # A recovery plans from the robot pose in the observation, which
-            # latency injection deliberately makes stale.
+            # latency injection deliberately makes stale; it also sends its
+            # own commands, which the inference delay and stale-action
+            # discard are not written for.
             raise Phase2ConfigError(
                 "latency_injection cannot be combined with interventions.enabled; "
                 "turn one of them off"
@@ -700,7 +704,7 @@ class Phase2CollectorNode(Phase1CollectorNode):
         return build_action_trace(
             raw_mean=sample.raw_mean,
             raw_sample=sample.raw_sample,
-            observed_flange_pose=bundle.snapshot.anchor_pose,
+            observed_flange_pose=self._composition_pose(bundle),
             flange_to_tcp=self._flange_to_tcp,
             config=self._action_config,
             deterministic=False,
@@ -835,7 +839,7 @@ class Phase2CollectorNode(Phase1CollectorNode):
             return build_action_trace(
                 raw_mean=sample.raw_mean,
                 raw_sample=sample.raw_sample,
-                observed_flange_pose=bundle.snapshot.anchor_pose,
+                observed_flange_pose=self._composition_pose(bundle),
                 flange_to_tcp=self._flange_to_tcp,
                 config=self._action_config,
                 deterministic=self._deterministic_inference,

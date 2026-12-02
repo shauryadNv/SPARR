@@ -630,6 +630,9 @@ cmd_status() {
   done
 }
 
+# latency_campaign.sh sources this file for its helpers and runs its own commands.
+[[ ${SPARR_CAMPAIGN_LIB:-0} == 1 ]] && return 0
+
 case ${1:-} in
   prepare) shift; cmd_prepare "$@" ;;
   adopt)   shift; cmd_adopt "$@" ;;

@@ -24,3 +24,6 @@ ros2_ws/log/
 
 # Pilot library built by tools/build_pilot.sh; and its traces.
 /.pilot
+
+# Per-campaign copies of the live config, written by the campaign scripts.
+/phase1_live.*.yaml

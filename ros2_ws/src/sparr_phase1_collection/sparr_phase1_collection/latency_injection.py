@@ -18,14 +18,27 @@ cameras against the robot, and all three delay the whole observation.
 
 Only what the policies observe is delayed. The freshness guards, the success
 check, the runaway guard and the reset motions keep using the newest samples.
+
+That is ``mode: observation``. ``mode: transport`` instead models samples that
+arrive ``d`` ms late but keep their stamps: a stream's *available* samples are
+those stamped at or before ``reference - d``. ``sync: latest`` gives the policy
+the newest available sample of each stream; ``sync: aligned`` takes the oldest
+of those newest stamps as a pivot and gives each stream's available sample
+nearest the pivot. No stream ever gets a sample newer than its limit.
+
+Independently of the streams, ``inference_delay_ms`` sleeps before the command
+is published, ``stale_action_discard_ms`` drops a command that is published
+too long after its tick started, and ``compose_on_true_pose`` builds the
+command from the newest robot pose instead of the observed (delayed) one.
 """
 
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from collections import deque
-from dataclasses import dataclass, fields, replace
-from typing import Any, Deque, Generic, Optional, TypeVar
+from dataclasses import dataclass, replace
+from typing import Any, Deque, Generic, Optional, Sequence, TypeVar
 
 #: Largest delay accepted per stream. The camera buffer keeps about 4 s.
 MAX_DELAY_MS = 1000.0
@@ -40,6 +53,24 @@ OVERRIDE_TARGETS: dict[str, tuple[str, ...]] = {
     "all": ("robot_state_ms", "wrist_1_ms", "wrist_2_ms"),
 }
 
+#: The fields that are a per-stream delay in ms.
+STREAM_FIELDS = ("robot_state_ms", "wrist_1_ms", "wrist_2_ms")
+MODES = ("observation", "transport")
+SYNCS = ("latest", "aligned")
+
+#: ``name=value`` names for the settings that are not a stream delay.
+SETTING_OVERRIDES: dict[str, str] = {
+    "mode": "mode",
+    "sync": "sync",
+    "inference_delay": "inference_delay_ms",
+    "inference_delay_p": "inference_delay_probability",
+    "sad": "stale_action_discard_ms",
+    "compose_true_pose": "compose_on_true_pose",
+    "seed": "seed",
+}
+_TRUE = ("1", "true", "yes", "on")
+_FALSE = ("0", "false", "no", "off")
+
 
 class LatencyInjectionError(ValueError):
     """An injected-latency setting is invalid."""
@@ -47,15 +78,56 @@ class LatencyInjectionError(ValueError):
 
 @dataclass(frozen=True)
 class LatencyInjectionConfig:
-    """Delay added to each observation stream, in milliseconds. 0 is off."""
+    """Injected latency settings. Everything is off by default."""
 
+    #: Delay added to each observation stream, in milliseconds. 0 is off.
     robot_state_ms: float = 0.0
     wrist_1_ms: float = 0.0
     wrist_2_ms: float = 0.0
+    #: How the stream delays are applied: "observation" or "transport".
+    mode: str = "observation"
+    #: Transport mode only: "latest" or "aligned".
+    sync: str = "latest"
+    #: Sleep this long between composing the action and publishing it.
+    inference_delay_ms: float = 0.0
+    #: Chance, per tick, that the inference delay is applied.
+    inference_delay_probability: float = 1.0
+    #: Drop a command published later than this after its tick began. 0 is off.
+    stale_action_discard_ms: float = 0.0
+    #: Build the command from the newest robot pose, not the observed one.
+    compose_on_true_pose: bool = False
+    #: Seed of the inference-delay draw.
+    seed: int = 0
+
+    @property
+    def streams_enabled(self) -> bool:
+        """Whether any observation stream is delayed."""
+
+        return any(_positive(getattr(self, name)) for name in STREAM_FIELDS)
+
+    @property
+    def action_enabled(self) -> bool:
+        """Whether the inference delay or the stale-action discard is on."""
+
+        return _positive(self.inference_delay_ms) or _positive(self.stale_action_discard_ms)
 
     @property
     def enabled(self) -> bool:
-        return any(getattr(self, f.name) > 0.0 for f in fields(self))
+        return self.streams_enabled or self.action_enabled
+
+    @property
+    def transport(self) -> bool:
+        return self.streams_enabled and self.mode == "transport"
+
+    @property
+    def aligned(self) -> bool:
+        return self.transport and self.sync == "aligned"
+
+    @property
+    def needs_state_history(self) -> bool:
+        """Whether an older robot state than the newest can be observed."""
+
+        return _positive(self.robot_state_ms) or self.aligned
 
     @property
     def robot_state_ns(self) -> int:
@@ -64,54 +136,125 @@ class LatencyInjectionConfig:
     def camera_ns(self, camera_name: str) -> int:
         """Delay of one camera; 0 for a camera this section does not name."""
 
-        return int(round(float(getattr(self, f"{camera_name}_ms", 0.0)) * 1.0e6))
+        if f"{camera_name}_ms" not in STREAM_FIELDS:
+            return 0
+        return int(round(float(getattr(self, f"{camera_name}_ms")) * 1.0e6))
 
     @property
     def max_ns(self) -> int:
-        return int(round(max(getattr(self, f.name) for f in fields(self)) * 1.0e6))
+        return int(round(max(getattr(self, name) for name in STREAM_FIELDS) * 1.0e6))
+
+    @property
+    def inference_delay_ns(self) -> int:
+        return int(round(self.inference_delay_ms * 1.0e6))
+
+    @property
+    def stale_action_discard_ns(self) -> int:
+        return int(round(self.stale_action_discard_ms * 1.0e6))
 
     def errors(self) -> list[str]:
         """Human-readable problems; empty when the section is valid."""
 
         problems = []
-        for f in fields(self):
-            value = getattr(self, f.name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                problems.append(f"latency_injection.{f.name} must be a number")
+        for name in (*STREAM_FIELDS, "inference_delay_ms", "stale_action_discard_ms"):
+            value = getattr(self, name)
+            if not _is_number(value):
+                problems.append(f"latency_injection.{name} must be a number")
             elif not math.isfinite(value) or not 0.0 <= value <= MAX_DELAY_MS:
                 problems.append(
-                    f"latency_injection.{f.name} must be between 0 and "
+                    f"latency_injection.{name} must be between 0 and "
                     f"{MAX_DELAY_MS:g} ms, got {value!r}"
                 )
+        if self.mode not in MODES:
+            problems.append(f"latency_injection.mode must be one of {MODES}, got {self.mode!r}")
+        if self.sync not in SYNCS:
+            problems.append(f"latency_injection.sync must be one of {SYNCS}, got {self.sync!r}")
+        probability = self.inference_delay_probability
+        if not _is_number(probability) or not 0.0 <= probability <= 1.0:
+            problems.append(
+                "latency_injection.inference_delay_probability must be between 0 and 1, "
+                f"got {probability!r}"
+            )
+        if not isinstance(self.compose_on_true_pose, bool):
+            problems.append("latency_injection.compose_on_true_pose must be true or false")
+        if isinstance(self.seed, bool) or not isinstance(self.seed, int) or self.seed < 0:
+            problems.append(
+                f"latency_injection.seed must be a non-negative integer, got {self.seed!r}"
+            )
         return problems
 
     def as_attrs(self) -> dict[str, float]:
-        """The delays as flat HDF5 attributes."""
+        """The stream delays as flat HDF5 attributes."""
+
+        return {f"latency_injection_{name}": float(getattr(self, name)) for name in STREAM_FIELDS}
+
+    def setting_attrs(self) -> dict[str, Any]:
+        """Every other setting as flat HDF5 attributes (strings and scalars)."""
 
         return {
-            f"latency_injection_{f.name}": float(getattr(self, f.name))
-            for f in fields(self)
+            "latency_setting_mode": str(self.mode),
+            "latency_setting_sync": str(self.sync),
+            "latency_setting_inference_delay_ms": float(self.inference_delay_ms),
+            "latency_setting_inference_delay_probability": float(
+                self.inference_delay_probability
+            ),
+            "latency_setting_stale_action_discard_ms": float(self.stale_action_discard_ms),
+            "latency_setting_compose_on_true_pose": bool(self.compose_on_true_pose),
+            "latency_setting_seed": int(self.seed),
         }
 
 
-def apply_override(config: LatencyInjectionConfig, text: str) -> LatencyInjectionConfig:
-    """``config`` with ``name=ms`` pairs applied, e.g. ``"wrist_1=50,robot=20"``.
+def _is_number(value: Any) -> bool:
+    return not isinstance(value, bool) and isinstance(value, (int, float))
 
-    Names: ``robot_state`` (or ``robot``), ``wrist_1``, ``wrist_2``, ``cameras``
-    (both cameras) and ``all`` (all three). Later pairs win. Empty text
+
+def _positive(value: Any) -> bool:
+    return _is_number(value) and value > 0.0
+
+
+def _parse_setting(field_name: str, pair: str, raw: str) -> Any:
+    text = raw.strip().lower()
+    try:
+        if field_name in ("mode", "sync"):
+            return text
+        if field_name == "compose_on_true_pose":
+            if text in _TRUE:
+                return True
+            if text in _FALSE:
+                return False
+            raise ValueError(text)
+        if field_name == "seed":
+            return int(text)
+        return float(text)
+    except ValueError as error:
+        raise LatencyInjectionError(f"latency override {pair!r} has an invalid value") from error
+
+
+def apply_override(config: LatencyInjectionConfig, text: str) -> LatencyInjectionConfig:
+    """``config`` with ``name=value`` pairs applied, e.g. ``"wrist_1=50,robot=20"``.
+
+    Stream delays in ms: ``robot_state`` (or ``robot``), ``wrist_1``,
+    ``wrist_2``, ``cameras`` (both cameras) and ``all`` (all three). Settings:
+    ``mode=observation|transport``, ``sync=latest|aligned``,
+    ``inference_delay=<ms>``, ``inference_delay_p=<0..1>``, ``sad=<ms>``,
+    ``compose_true_pose=0|1`` and ``seed=<int>``. Later pairs win. Empty text
     returns ``config`` unchanged.
     """
 
-    values: dict[str, float] = {}
+    values: dict[str, Any] = {}
     for pair in (part.strip() for part in text.replace(";", ",").split(",")):
         if not pair:
             continue
         name, separator, raw = pair.partition("=")
         name = name.strip()
+        if separator and name in SETTING_OVERRIDES:
+            field_name = SETTING_OVERRIDES[name]
+            values[field_name] = _parse_setting(field_name, pair, raw)
+            continue
         if not separator or name not in OVERRIDE_TARGETS:
             raise LatencyInjectionError(
-                f"latency override {pair!r} is not name=ms with name in "
-                f"{sorted(OVERRIDE_TARGETS)}"
+                f"latency override {pair!r} is not name=value with name in "
+                f"{sorted((*OVERRIDE_TARGETS, *SETTING_OVERRIDES))}"
             )
         try:
             delay_ms = float(raw)
@@ -126,6 +269,34 @@ def apply_override(config: LatencyInjectionConfig, text: str) -> LatencyInjectio
     if problems:
         raise LatencyInjectionError("; ".join(problems))
     return updated
+
+
+def newest_at_or_before(stamps: Sequence[int], limit_ns: int) -> Optional[int]:
+    """Index of the newest of the ascending ``stamps`` at or before ``limit_ns``.
+
+    Falls back to the oldest (index 0) when every stamp is newer, as just
+    after start-up, and to None when there are no stamps.
+    """
+
+    if not stamps:
+        return None
+    return max(bisect_right(stamps, limit_ns) - 1, 0)
+
+
+def nearest_at_or_before(stamps: Sequence[int], target_ns: int, limit_ns: int) -> Optional[int]:
+    """Index of the stamp nearest ``target_ns`` among those at or before ``limit_ns``.
+
+    A tie goes to the older stamp. Same fallbacks as :func:`newest_at_or_before`.
+    """
+
+    last = newest_at_or_before(stamps, limit_ns)
+    if last is None:
+        return None
+    upper = min(bisect_right(stamps, target_ns), last)
+    lower = max(upper - 1, 0)
+    if abs(stamps[upper] - target_ns) < abs(stamps[lower] - target_ns):
+        return upper
+    return lower
 
 
 T = TypeVar("T")
@@ -176,15 +347,43 @@ class StateHistory(Generic[T]):
                 return sample
         return self._samples[0] if self._samples else None
 
+    def nearest_at_or_before(self, target_ns: int, limit_ns: int) -> Optional[TimedSample[T]]:
+        """State nearest ``target_ns`` among those stamped at or before ``limit_ns``."""
+
+        index = nearest_at_or_before(
+            [sample.stamp_ns for sample in self._samples], target_ns, limit_ns
+        )
+        return None if index is None else self._samples[index]
+
 
 def describe(config: Any) -> str:
     """One line for the log."""
 
-    if not config.enabled:
+    if not config.enabled and not config.compose_on_true_pose:
         return "latency injection: off"
+    parts = []
+    if config.streams_enabled:
+        how = "observation mode"
+        if config.transport:
+            how = f"transport mode, sync={config.sync}"
+        parts.append(
+            f"policy observations delayed ({how}) by "
+            f"robot_state={config.robot_state_ms:g} ms, wrist_1={config.wrist_1_ms:g} ms, "
+            f"wrist_2={config.wrist_2_ms:g} ms"
+        )
+    if config.inference_delay_ms > 0.0:
+        parts.append(
+            f"inference delay {config.inference_delay_ms:g} ms with probability "
+            f"{config.inference_delay_probability:g} (seed {config.seed})"
+        )
+    if config.stale_action_discard_ms > 0.0:
+        parts.append(
+            f"commands later than {config.stale_action_discard_ms:g} ms after their tick "
+            "are discarded"
+        )
+    if config.compose_on_true_pose:
+        parts.append("commands composed on the newest robot pose")
     return (
-        "latency injection: ON, policy observations delayed by "
-        f"robot_state={config.robot_state_ms:g} ms, wrist_1={config.wrist_1_ms:g} ms, "
-        f"wrist_2={config.wrist_2_ms:g} ms (guards, success check and resets use "
-        "undelayed data)"
+        "latency injection: ON, " + "; ".join(parts)
+        + " (guards, success check and resets use undelayed data)"
     )

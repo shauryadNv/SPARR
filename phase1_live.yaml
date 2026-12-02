@@ -178,6 +178,27 @@ latency_injection:
   robot_state_ms: 0.0
   wrist_1_ms: 0.0
   wrist_2_ms: 0.0
+  # How the delays above are applied (see notes/latency_d_features.md):
+  #   observation - each stream is what the collector would have selected that
+  #                 long ago (camera frames re-matched to the delayed time).
+  #   transport   - samples arrive that late but keep their stamps; the policy
+  #                 gets only samples stamped at or before (now - delay).
+  mode: observation
+  # Transport mode only. latest: the newest available sample of each stream.
+  # aligned: every stream's available sample nearest the oldest of those.
+  sync: latest
+  # Sleep this many ms between computing the action and publishing it, on a
+  # tick with probability inference_delay_probability (seeded by seed).
+  inference_delay_ms: 0.0
+  inference_delay_probability: 1.0
+  # Do not publish a command that would go out more than this many ms after
+  # its control tick began; the robot keeps its last target. 0 is off. For
+  # evaluation, not training.
+  stale_action_discard_ms: 0.0
+  # Apply the policy's action to the newest robot pose instead of the
+  # (delayed) observed one.
+  compose_on_true_pose: false
+  seed: 0
 
 pilot:
   # Record a Pilot timing trace of the three streams beside each session, in

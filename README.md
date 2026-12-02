@@ -1251,6 +1251,101 @@ message stamp, so it does not include what happens before the stamp is taken
 latency, run Pilot's own `camera_latency` example, which films a timestamped
 QR code on the monitor.
 
+### Transport delay, slow inference, true-pose composition
+
+Further `latency_injection` settings, all off by default, each with a
+`SPARR_LATENCY` name. Full semantics are in `notes/latency_d_features.md`.
+
+| YAML key | `SPARR_LATENCY` name | Meaning |
+| --- | --- | --- |
+| `mode` | `mode=observation\|transport` | `transport`: samples arrive late but keep their stamps; a stream only has samples stamped at or before now minus its delay |
+| `sync` | `sync=latest\|aligned` | transport mode: the newest available sample per stream, or every stream matched to the slowest one's capture time |
+| `inference_delay_ms` | `inference_delay=<ms>` | sleep before the command is published, as slow inference would |
+| `inference_delay_probability` | `inference_delay_p=<0..1>` | fraction of ticks that get the sleep (seeded by `seed=<int>`) |
+| `stale_action_discard_ms` | `sad=<ms>` | do not publish a command older than this since its tick started; the robot keeps its last target |
+| `compose_on_true_pose` | `compose_true_pose=0\|1` | apply the action to the newest robot pose instead of the delayed one |
+
+```bash
+SPARR_LATENCY="cameras=66,mode=transport,sync=aligned" docker/phase2/session.sh eval <actor_params.pkl>
+SPARR_LATENCY="inference_delay=80,inference_delay_p=0.2,sad=60,seed=1" docker/phase2/session.sh eval <actor_params.pkl>
+SPARR_LATENCY="robot_state=40,compose_true_pose=1" docker/phase2/session.sh eval <actor_params.pkl>
+```
+
+An injected inference delay blocks the control tick, so a delay near the
+control period makes the following ticks late too. Stale-action discard is for
+evaluation: a discarded step is recorded without a valid label, so do not
+train with it on. None of these can be combined with `interventions.enabled`.
+
+### The latency campaign
+
+`docker/phase2/latency_campaign.sh` runs the latency experiments back to back,
+unattended, the way `campaign.sh` runs a training campaign. Every step records
+the Pilot timing trace.
+
+| Group | Steps | What changes against the baseline |
+| --- | --- | --- |
+| A | `a1_baseline`, `a2_base_only`, `a5_cpu_half`, `a5_cpu_full` | nothing (reference); base policy alone; host CPU kept busy |
+| B | `b1_all_<ms>`, `b2_cameras_<ms>`, `b3_wrist1_<ms>`, `b4_robot_<ms>`, `b5_base_robot_<ms>` | a policy trained without delay, run with injected delay |
+| C | `c1_train_all066` + `c1_eval_all{000,066,133}`, `c2_train_cameras066` + `c2_eval_cameras{000,066,133}` | a residual trained with delay, run without it, with it and with twice it |
+| D | `d1_transport_{latest,aligned}_<ms>`, `d3_infer_<ms>`, `d3_stall_080`, `d3_stall_080_sad060`, `d4_truepose_robot_<ms>` | the delay stays, its handling changes: capture-time alignment, stale-action discard, composing on the newest pose |
+
+```bash
+# Once: the container must be started from this checkout, and Pilot built.
+docker/phase2/session.sh start
+tools/build_pilot.sh <pilot checkout>
+
+# Once: take the baseline policy, demonstrations and taught reset pose from an
+# earlier training campaign (copied into data/runs/<campaign>/).
+docker/phase2/latency_campaign.sh prepare --from-campaign <data/runs/NAME>
+
+docker/phase2/latency_campaign.sh plan                 # steps, settings, state
+SPARR_ALLOW_LIVE=<robot serial> docker/phase2/latency_campaign.sh run           # everything
+SPARR_ALLOW_LIVE=<robot serial> docker/phase2/latency_campaign.sh run --group A,B
+docker/phase2/latency_campaign.sh report               # tables -> data/eval/<campaign>/_report
+```
+
+The robot driver and both camera drivers must be running, as for `campaign.sh`.
+A finished step is skipped, so after a stop run the same command again;
+`--only STEP,STEP`, `--from STEP` and `--force` select steps. `p` in the
+campaign terminal (or `latency_campaign.sh pause` / `resume`) holds after the
+current trial. Recordings go to `data/eval/<campaign>/<step>/`, group C
+training launches to `data/runs/<campaign>/<step>/`. The campaign name is
+`SPARR_CAMPAIGN` (default `latency_dec02`); trial counts are
+`SPARR_LAT_REF_TRIALS` (50), `SPARR_LAT_TRIALS` (30) and `SPARR_TRAIN_TRIALS`
+(200). Steps are listed in `docker/phase2/container/latency_campaign_plan.py`.
+
+Evaluations use the evaluation seed (`SPARR_EVAL_SEED`, 1000) and the start and
+socket randomization of `phase1_live.yaml`. Group C evaluates each trained
+run's best checkpoint by last-20 training success
+(`SPARR_LAT_C_CHECKPOINT=last` for the final one). Trials that an input check
+aborts are discarded and repeated, as in `campaign.sh`; under CPU load (`a5_*`)
+the number of discarded attempts is itself a result, and is in the step's
+trial log under `data/eval/<campaign>/_logs/`.
+
+Single conditions outside the campaign:
+
+```bash
+SPARR_LATENCY="cameras=66" SPARR_PILOT=1 docker/phase2/session.sh eval <actor_params.pkl> --out data/eval/my_test
+SPARR_LATENCY="robot_state=40" SPARR_PILOT=1 docker/phase2/session.sh base --out data/eval/my_base_test
+```
+
+`session.sh base` runs the base policy alone (the Phase 1 collector).
+
+### Results: success, cycle time, smoothness, timing
+
+```bash
+docker/phase2/session.sh metrics data/eval/<campaign>            # one condition per folder
+docker/phase2/session.sh metrics data/eval/<name> --retrospective  # timing vs success on any recordings
+```
+
+Per condition: trials, successes, success rate with a Wilson 95% interval,
+cycle time, path length, motion and command smoothness, contact force, held
+ticks and input timing. `--retrospective` relates each trial's timing (camera
+age, camera skew, held ticks, control-period jitter) to its outcome. Maxima and
+counts grow with trial length and failed trials run longer, so read those
+correlations with care; the means are not affected. Definitions and units are
+in `notes/experiment_metrics.md`.
+
 ## Monitoring and Analysis
 
 **Live camera view**
