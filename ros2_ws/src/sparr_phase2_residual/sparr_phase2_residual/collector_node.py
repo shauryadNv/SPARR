@@ -26,7 +26,12 @@ from sparr_phase1_collection.action_pipeline import ActionTrace
 from sparr_phase1_collection.collector_node import Phase1CollectorNode
 from sparr_phase1_collection.trial_state_machine import TrialState
 
-from .config import TRAINING_CONFIG_FILENAME, Phase2Config, evaluation_config
+from .config import (
+    TRAINING_CONFIG_FILENAME,
+    Phase2Config,
+    Phase2ConfigError,
+    evaluation_config,
+)
 from .episode import EpisodeAccumulator, EpisodeError
 from .promotion import DemoPromoter
 from .observation_spec import ResidualObservationSpec
@@ -140,6 +145,13 @@ class Phase2CollectorNode(Phase1CollectorNode):
         self._tick_intervention: Optional[tuple[int, str]] = None
         self._good_pose_message: Any = None
         self._good_state_fn: Any = None
+        if self._interventions.enabled and self._latency.enabled:
+            # A recovery plans from the robot pose in the observation, which
+            # latency injection deliberately makes stale.
+            raise Phase2ConfigError(
+                "latency_injection cannot be combined with interventions.enabled; "
+                "turn one of them off"
+            )
         if self._interventions.enabled:
             self._setup_interventions()
         self._episodes_sent = 0

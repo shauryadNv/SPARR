@@ -42,6 +42,7 @@ setup(
             "sparr_demo_replay = sparr_phase1_collection.demo_replay_node:replay_main",
             "sparr_free_motion = sparr_phase1_collection.free_motion_node:main",
             "sparr_phase1_camera = sparr_phase1_collection.camera_node:main",
+            "sparr_latency_report = sparr_phase1_collection.latency_report:main",
         ],
     },
 )

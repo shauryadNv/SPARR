@@ -21,6 +21,13 @@ VIEW_CONTAINER=${SPARR_VIEW_CONTAINER:-sparr-camera-view}
 WATCH_CONTAINER=${SPARR_WATCH_CONTAINER:-sparr-camera-watch}
 ROS_DOMAIN_ID_VALUE=${SPARR_ROS_DOMAIN_ID:-221}
 CONFIG=${SPARR_CONFIG:-${REPO}/phase1_live.yaml}
+
+# Experiment switches passed to the collector (see "Latency experiments" in the README):
+#   SPARR_LATENCY="wrist_1=50,robot_state=20"  delay observation streams, in ms
+#   SPARR_PILOT=1                              record the Pilot timing trace
+LATENCY_ARGS=()
+[[ -n ${SPARR_LATENCY:-} ]] && LATENCY_ARGS+=(-p "latency_injection:=${SPARR_LATENCY}")
+[[ ${SPARR_PILOT:-0} == 1 ]] && LATENCY_ARGS+=(-p "pilot_trace:=true")
 # The robot serial comes from SPARR_ROBOT_SN, else robot.serial in the config.
 config_robot_serial() {
   awk '/^robot:/{f=1;next} /^[^ #]/{f=0} f&&$1=="serial:"{print $2; exit}' "$1" 2>/dev/null || true
@@ -90,6 +97,9 @@ Phase 1 session -- every process in one container, one terminal each.
 Environment overrides:
   SPARR_IMAGE_TAG   (default ${IMAGE_TAG})
   SPARR_CONFIG      (default ${CONFIG})
+  SPARR_LATENCY     injected observation latency, e.g. "wrist_1=50,robot_state=20"
+                    (ms; names: robot_state, wrist_1, wrist_2, cameras, all)
+  SPARR_PILOT       1 records the Pilot timing trace (needs tools/build_pilot.sh)
   SPARR_REPLAY_CONFIG (default ${REPO}/replay_live.yaml)
   SPARR_FREE_MOTION_CONFIG (default ${REPO}/free_motion_live.yaml)
   SPARR_ROS_DOMAIN_ID (default ${ROS_DOMAIN_ID_VALUE})
@@ -234,6 +244,7 @@ cmd_collect() {
     -p "execution_mode_override:=${mode}" \
     -p "repository_root:=${REPO}" \
     -p "first_attempt_index:=${first_attempt}" \
+    "${LATENCY_ARGS[@]}" \
     -p use_sim_time:=false
 }
 

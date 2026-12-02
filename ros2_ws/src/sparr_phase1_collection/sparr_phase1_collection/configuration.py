@@ -14,6 +14,7 @@ from typing import Any, Mapping, Optional
 
 import yaml
 
+from .latency_injection import LatencyInjectionConfig
 from .trial_state_machine import (
     AXIS_TOLERANCE_SUCCESS_METRICS,
     DEFAULT_SUCCESS_METRIC,
@@ -269,6 +270,19 @@ class SynchronizationConfig:
 
 
 @dataclass(frozen=True)
+class PilotConfig:
+    """Timing trace of the observation streams, recorded with the Pilot library."""
+
+    enabled: bool = False
+    #: Path of libpilot.so. Empty: $SPARR_PILOT_LIB, else <repo>/.pilot/libpilot.so.
+    library_path: str = ""
+    #: Samples Pilot keeps per stream; a power of two.
+    ring_size: int = 64
+    #: Consecutive ticks a stream may repeat its sample before Pilot marks it stale.
+    staleness_threshold: int = 0
+
+
+@dataclass(frozen=True)
 class TrialControlConfig:
     """Reset/reposition values for the mounted hardware."""
 
@@ -340,6 +354,10 @@ class CollectionConfig:
     synchronization: SynchronizationConfig = field(default_factory=SynchronizationConfig)
     trial_control: TrialControlConfig = field(default_factory=TrialControlConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
+    latency_injection: LatencyInjectionConfig = field(
+        default_factory=LatencyInjectionConfig
+    )
+    pilot: PilotConfig = field(default_factory=PilotConfig)
 
     @property
     def enabled_cameras(self) -> tuple[CameraConfig, ...]:
@@ -458,6 +476,10 @@ class CollectionConfig:
             )
         trial_control = TrialControlConfig(**trial_control_data)
         runtime = RuntimeConfig(**dict(_mapping(data.get("runtime", {}), "runtime")))
+        latency_injection = LatencyInjectionConfig(
+            **dict(_mapping(data.get("latency_injection", {}), "latency_injection"))
+        )
+        pilot = PilotConfig(**dict(_mapping(data.get("pilot", {}), "pilot")))
         config = cls(
             robot=robot,
             policy=policy,
@@ -469,6 +491,8 @@ class CollectionConfig:
             synchronization=synchronization,
             trial_control=trial_control,
             runtime=runtime,
+            latency_injection=latency_injection,
+            pilot=pilot,
         )
         config.validate(live=runtime.execution_mode == "live")
         return config
@@ -751,6 +775,24 @@ class CollectionConfig:
             or control.stable_steps < 1
         ):
             errors.append("trial_control.stable_steps must be a positive integer")
+
+        errors.extend(self.latency_injection.errors())
+        pilot = self.pilot
+        if not isinstance(pilot.enabled, bool):
+            errors.append("pilot.enabled must be true or false")
+        if (
+            isinstance(pilot.ring_size, bool)
+            or not isinstance(pilot.ring_size, int)
+            or pilot.ring_size < 2
+            or pilot.ring_size & (pilot.ring_size - 1)
+        ):
+            errors.append("pilot.ring_size must be a power of two, at least 2")
+        if (
+            isinstance(pilot.staleness_threshold, bool)
+            or not isinstance(pilot.staleness_threshold, int)
+            or pilot.staleness_threshold < 0
+        ):
+            errors.append("pilot.staleness_threshold must be a non-negative integer")
 
         if errors:
             raise ConfigurationError("invalid collection configuration:\n- " + "\n- ".join(errors))

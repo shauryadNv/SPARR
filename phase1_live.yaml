@@ -167,3 +167,19 @@ runtime:
   publish_goal_pose: true
   goal_pose_topic: /goal_pose
   diagnostics_topic: /sparr/phase1/diagnostics
+
+# Latency experiments. Both are off unless set here or from the command line
+# (SPARR_LATENCY / SPARR_PILOT with session.sh); see "Latency Experiments" in
+# the README.
+latency_injection:
+  # Delay, in ms, added to what the policies observe from each stream. Each
+  # stream is the sample the collector would have used that long ago. Safety
+  # guards, the success check and resets always use the newest data.
+  robot_state_ms: 0.0
+  wrist_1_ms: 0.0
+  wrist_2_ms: 0.0
+
+pilot:
+  # Record a Pilot timing trace of the three streams beside each session, in
+  # <session folder>/pilot_trace/. Needs tools/build_pilot.sh once.
+  enabled: false

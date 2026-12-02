@@ -50,6 +50,8 @@ from .collector_logic import (
     trial_export_eligible,
 )
 from .configuration import CameraConfig, CollectionConfig, ConfigurationError
+from . import latency_injection as latency
+from . import pilot_bridge
 from .motion import TimedPoseTrajectory, offset_position_world, pose_error
 from .observations import (
     ObservationConfig,
@@ -106,6 +108,15 @@ class _InputBundle:
     policy_input_valid: bool
     record: Mapping[str, Any]
     guard_bitmask: int
+    #: Newest robot state. Differs from ``snapshot`` only under latency
+    #: injection, where ``snapshot`` is the delayed state the policy observes.
+    true_snapshot: RobotStateSnapshot | None = None
+
+    @property
+    def current_snapshot(self) -> RobotStateSnapshot:
+        """The undelayed robot state, for safety and success checks."""
+
+        return self.snapshot if self.true_snapshot is None else self.true_snapshot
 
 
 def _camera_qos(config: CameraConfig) -> QoSProfile:
@@ -208,6 +219,13 @@ def _matrix_to_quaternion_xyzw(matrix: np.ndarray) -> np.ndarray:
 class Phase1CollectorNode(Node):
     """Single owner of policy state, trial state, commands, and recording."""
 
+    # Defaults for the optional latency features, so a node built without
+    # __init__ (as the unit tests do) behaves as with both switched off.
+    _latency = latency.LatencyInjectionConfig()
+    _state_history: "latency.StateHistory | None" = None
+    _pilot: "pilot_bridge.PilotBridge | None" = None
+    _pilot_trial_name = ""
+
     def __init__(self) -> None:
         super().__init__("sparr_phase1")
         self.declare_parameter("config_path", "")
@@ -219,6 +237,11 @@ class Phase1CollectorNode(Node):
         # Write this session somewhere other than recording.output_directory,
         # e.g. one folder per evaluated checkpoint. Empty keeps the config's.
         self.declare_parameter("output_directory_override", "")
+        # Injected observation latency as name=ms pairs, e.g.
+        # "wrist_1=50,robot_state=20"; overrides latency_injection in the config.
+        self.declare_parameter("latency_injection", "")
+        # Turn the Pilot timing trace on without editing the config.
+        self.declare_parameter("pilot_trace", False)
 
         config_value = str(self.get_parameter("config_path").value)
         if not config_value:
@@ -239,6 +262,20 @@ class Phase1CollectorNode(Node):
                 config,
                 recording=replace(config.recording, output_directory=output_override),
             )
+
+        latency_override = str(self.get_parameter("latency_injection").value).strip()
+        if latency_override:
+            try:
+                config = replace(
+                    config,
+                    latency_injection=latency.apply_override(
+                        config.latency_injection, latency_override
+                    ),
+                )
+            except latency.LatencyInjectionError as error:
+                raise ConfigurationError(str(error)) from error
+        if bool(self.get_parameter("pilot_trace").value):
+            config = replace(config, pilot=replace(config.pilot, enabled=True))
 
         checkpoint = resolve_artifact_path(
             config.policy.checkpoint, config_path=self._config_path
@@ -372,6 +409,21 @@ class Phase1CollectorNode(Node):
         self._lock = threading.RLock()
         self._latest_snapshot: RobotStateSnapshot | None = None
         self._latest_receive_monotonic_ns = -1
+        #: Injected observation latency (see latency_injection.py).
+        self._latency = config.latency_injection
+        self._state_history: latency.StateHistory | None = None
+        if self._latency.enabled:
+            self._state_history = latency.StateHistory(
+                self._latency.max_ns + int(0.5e9)
+            )
+        self.get_logger().info(latency.describe(self._latency))
+        #: Pilot timing trace (see pilot_bridge.py); None when off.
+        self._pilot: pilot_bridge.PilotBridge | None = None
+        self._pilot_ticks: list[dict[str, Any]] = []
+        self._pilot_trace_start = 0
+        self._pilot_trial_name = ""
+        if config.pilot.enabled:
+            self._setup_pilot()
         self._camera_info: dict[str, dict[str, Any]] = {}
         self._nominal_reset_flange: Pose | None = None
         self._flange_to_tcp: Pose | None = None
@@ -530,6 +582,14 @@ class Phase1CollectorNode(Node):
         with self._lock:
             self._latest_snapshot = snapshot
             self._latest_receive_monotonic_ns = time.monotonic_ns()
+            if self._state_history is not None:
+                self._state_history.append(
+                    snapshot.ros_timestamp_ns,
+                    self._latest_receive_monotonic_ns,
+                    snapshot,
+                )
+        if self._pilot is not None:
+            self._pilot.ingest(pilot_bridge.ROBOT_STREAM, snapshot.ros_timestamp_ns)
 
     def _image_callback(self, camera_name: str, message: Image) -> None:
         if self._camera_buffer is None:
@@ -556,7 +616,7 @@ class Phase1CollectorNode(Node):
                     f"{config.frame_id!r}"
                 )
             rgb = self._bridge.imgmsg_to_cv2(message, desired_encoding="rgb8")
-            self._camera_buffer.add_frame(
+            frame = self._camera_buffer.add_frame(
                 camera_name,
                 message.header.stamp,
                 rgb,
@@ -567,6 +627,8 @@ class Phase1CollectorNode(Node):
                     "is_bigendian": int(message.is_bigendian),
                 },
             )
+            if self._pilot is not None:
+                self._pilot.ingest(camera_name, frame.timestamp_ns)
         except Exception as exc:
             self._last_diagnostic_reason = f"{camera_name} frame rejected: {exc}"
 
@@ -891,6 +953,7 @@ class Phase1CollectorNode(Node):
                 **self._extra_trial_attrs(),
             },
         )
+        self._pilot_begin_trial()
         self._trial_observation_count = 0
         self._trial_action_count = 0
         self._trial_export_eligible = trial_export_eligible(
@@ -1209,7 +1272,7 @@ class Phase1CollectorNode(Node):
 
         assert self._targets is not None
         return self._targets.evaluate_success(
-            bundle.snapshot,
+            bundle.current_snapshot,
             threshold_m=self._config.success.distance_threshold_m,
             metric=self._config.success.metric,
             observation_config=self._observation_config,
@@ -1253,6 +1316,7 @@ class Phase1CollectorNode(Node):
             ):
                 self._reject_trial("input_missing_until_timeout", GUARD_CAMERA_AGE)
             return
+        self._pilot_snapshot(bundle, now)
         disposition = classify_rollout_input(
             guard_status=bundle.guard.status,
             camera_pair_valid=bundle.camera_pair_valid,
@@ -1470,16 +1534,62 @@ class Phase1CollectorNode(Node):
             )
         return camera_validity, all(camera_validity.values()) and skew_valid, skew_valid
 
+    def _delayed_inputs(
+        self,
+        latest: RobotStateSnapshot,
+        latest_receive_ns: int,
+        cameras: CameraFrameSet,
+    ) -> tuple[RobotStateSnapshot, int, CameraFrameSet]:
+        """What the policy observes this tick under latency injection.
+
+        Each stream is the sample the collector would have selected its own
+        delay ago: the robot state stamped at or before ``reference - delay``
+        and, per camera, the frame closest to ``reference - delay``, where
+        ``reference`` is the newest robot state's stamp. A stream with no
+        delay keeps the sample it has now.
+        """
+
+        reference_ns = latest.ros_timestamp_ns
+        snapshot, receive_ns = latest, latest_receive_ns
+        if self._latency.robot_state_ns > 0 and self._state_history is not None:
+            with self._lock:
+                sample = self._state_history.at_or_before(
+                    reference_ns - self._latency.robot_state_ns
+                )
+            if sample is not None:
+                snapshot, receive_ns = sample.value, sample.receive_monotonic_ns
+        frames = []
+        for frame in cameras.frames:
+            delay_ns = self._latency.camera_ns(frame.camera_id)
+            if delay_ns > 0 and self._camera_buffer is not None:
+                delayed = self._camera_buffer.closest_frame(
+                    frame.camera_id, reference_ns - delay_ns
+                )
+                if delayed is not None:
+                    frame = delayed
+            frames.append(frame)
+        # Targeted at the observed robot stamp, so the recorded camera ages and
+        # skew describe the observation the policy was actually given.
+        return snapshot, receive_ns, CameraFrameSet(snapshot.ros_timestamp_ns, tuple(frames))
+
     def _make_input_bundle(self, control_tick_ns: int) -> _InputBundle | None:
-        snapshot = self._latest_snapshot
+        latest = self._latest_snapshot
+        latest_receive_ns = self._latest_receive_monotonic_ns
         targets = self._targets
-        if snapshot is None or targets is None:
+        if latest is None or targets is None:
             return None
-        cameras = self._nearest_camera_frames(snapshot.ros_timestamp_ns)
+        cameras = self._nearest_camera_frames(latest.ros_timestamp_ns)
         if cameras is None:
             return None
-        guard = self._state_guard.evaluate(snapshot, self.get_clock().now().nanoseconds)
+        # Freshness and synchronisation are judged on the newest samples, with
+        # or without injected latency.
+        guard = self._state_guard.evaluate(latest, self.get_clock().now().nanoseconds)
         camera_validity, camera_pair_valid, skew_valid = self._camera_status(cameras)
+        snapshot, receive_ns = latest, latest_receive_ns
+        if self._latency.enabled:
+            snapshot, receive_ns, cameras = self._delayed_inputs(
+                latest, latest_receive_ns, cameras
+            )
         bitmask = 0
         if guard.status is GuardStatus.REJECT:
             bitmask |= GUARD_ROBOT_INVALID
@@ -1502,7 +1612,7 @@ class Phase1CollectorNode(Node):
             bitmask |= GUARD_POLICY
         record = build_observation_record(
             snapshot=snapshot,
-            receive_monotonic_ns=self._latest_receive_monotonic_ns,
+            receive_monotonic_ns=receive_ns,
             control_tick_monotonic_ns=control_tick_ns,
             cameras=cameras,
             targets=targets,
@@ -1512,9 +1622,18 @@ class Phase1CollectorNode(Node):
             camera_validity=camera_validity,
             policy_input_valid=policy_input_valid,
         )
+        if self._latency.enabled:
+            # The undelayed state, so the injected delay can be checked offline.
+            extra = record.setdefault("extra", {})
+            extra["latency_reference_ros_stamp_ns"] = np.int64(latest.ros_timestamp_ns)
+            extra["latency_true_flange_pose_world_xyzw"] = (
+                np.full(7, np.nan, dtype=np.float64)
+                if latest.flange_pose is None
+                else np.asarray(latest.flange_pose.as_vector(), dtype=np.float64)
+            )
         return _InputBundle(
             snapshot=snapshot,
-            receive_monotonic_ns=self._latest_receive_monotonic_ns,
+            receive_monotonic_ns=receive_ns,
             cameras=cameras,
             guard=guard,
             camera_validity=camera_validity,
@@ -1523,7 +1642,78 @@ class Phase1CollectorNode(Node):
             policy_input_valid=policy_input_valid,
             record=record,
             guard_bitmask=bitmask,
+            true_snapshot=latest,
         )
+
+    # ---- Pilot timing trace --------------------------------------------
+
+    def _setup_pilot(self) -> None:
+        streams = (pilot_bridge.ROBOT_STREAM, *self._enabled_camera_names)
+        library = pilot_bridge.resolve_library_path(
+            self._config.pilot.library_path, self._repository_root
+        )
+        self._pilot = pilot_bridge.PilotBridge(
+            library,
+            streams,
+            ring_size=self._config.pilot.ring_size,
+            staleness_threshold=self._config.pilot.staleness_threshold,
+        )
+        self.get_logger().info(
+            f"Pilot timing trace: ON ({library}); streams {', '.join(streams)}"
+        )
+
+    def _pilot_snapshot(self, bundle: _InputBundle, tick_ns: int) -> None:
+        """One Pilot snapshot per policy tick, with the samples the policy was given."""
+
+        if self._pilot is None:
+            return
+        snapshot = self._pilot.snapshot()
+        if snapshot is None:
+            return
+        offset_ns = pilot_bridge.realtime_minus_monotonic_ns()
+        used = {pilot_bridge.ROBOT_STREAM: bundle.snapshot.ros_timestamp_ns - offset_ns}
+        for frame in bundle.cameras.frames:
+            used[frame.camera_id] = int(frame.timestamp_ns) - offset_ns
+        self._pilot_ticks.append(
+            {"request_id": snapshot["request_id"], "tick_ns": tick_ns, "used_ns": used}
+        )
+
+    def _pilot_begin_trial(self) -> None:
+        if self._pilot is None:
+            return
+        self._pilot_ticks = []
+        self._pilot_trace_start = self._pilot.trace_length()
+        self._pilot_trial_name = (
+            f"attempt_{int(self._attempt_index):05d}_r{int(self._attempt_repeat_index)}"
+            f"_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+        )
+
+    def _pilot_save_trial(self) -> None:
+        """Write this trial's trace beside the session file. Never fails a trial."""
+
+        if self._pilot is None or self._writer is None or not self._pilot_trial_name:
+            return
+        try:
+            session = Path(self._writer.partial_path)
+            pilot_bridge.save_trace(
+                session.parent / "pilot_trace" / f"{self._pilot_trial_name}.npz",
+                sensor_names=self._pilot.sensor_names,
+                trace=self._pilot.trace(self._pilot_trace_start),
+                ticks=self._pilot_ticks,
+                attrs={
+                    "session": session.name,
+                    "attempt_index": int(self._attempt_index),
+                    "control_rate_hz": float(self._config.policy.control_rate_hz),
+                    **self._latency.as_attrs(),
+                },
+            )
+            if self._pilot.trace_length() >= pilot_bridge.PL_MAX_TRACE_ENTRIES:
+                self.get_logger().warning(
+                    "Pilot trace is full; restart the node to keep tracing", once=True
+                )
+        except Exception as error:  # noqa: BLE001 - tracing must not fail a trial
+            self.get_logger().warning(f"could not save the Pilot trace: {error}")
+        self._pilot_trial_name = ""
 
     def _append_observation(self, record: Mapping[str, Any]) -> None:
         if self._writer is None:
@@ -1721,7 +1911,8 @@ class Phase1CollectorNode(Node):
             return None
         try:
             tool = offset_point_world(
-                bundle.snapshot.anchor_pose, self._observation_config.eef_offset_flange
+                bundle.current_snapshot.anchor_pose,
+                self._observation_config.eef_offset_flange,
             )
             socket = offset_point_world(
                 targets.socket_root_exact,
@@ -1817,6 +2008,8 @@ class Phase1CollectorNode(Node):
             attrs[f"{camera.name}_repeated_frame_count"] = int(
                 self._repeated_frame_counts.get(camera.name, 0)
             )
+        if self._latency.enabled:
+            attrs.update(self._latency.as_attrs())
         return attrs
 
     def _finish_trial(
@@ -1844,6 +2037,7 @@ class Phase1CollectorNode(Node):
                 **self._sync_trial_attrs(),
             },
         )
+        self._pilot_save_trial()
         if accepted:
             self._accepted_successes += 1
         if self._rejected_before_rollout:
@@ -1948,6 +2142,8 @@ class Phase1CollectorNode(Node):
             except Exception as exc:
                 clean = False
                 self.get_logger().error(f"could not structurally close active trial: {exc}")
+            if self._pilot is not None:
+                self._pilot.close()
             return self._close_writer(clean=clean)
 
 

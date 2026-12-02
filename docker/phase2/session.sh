@@ -31,6 +31,13 @@ PHASE1_DATA=${SPARR_PHASE1_DATA:-${REPO}/data/phase1}
 RUNS=${SPARR_PHASE2_RUNS:-${REPO}/data/runs/latest}
 INTERVENTION_LIBRARY=${SPARR_INTERVENTION_LIBRARY:-${REPO}/data/interventions/library.npz}
 
+# Experiment switches passed to the collector (see "Latency experiments" in the README):
+#   SPARR_LATENCY="wrist_1=50,robot_state=20"  delay observation streams, in ms
+#   SPARR_PILOT=1                              record the Pilot timing trace
+LATENCY_ARGS=()
+[[ -n ${SPARR_LATENCY:-} ]] && LATENCY_ARGS+=(-p "latency_injection:=${SPARR_LATENCY}")
+[[ ${SPARR_PILOT:-0} == 1 ]] && LATENCY_ARGS+=(-p "pilot_trace:=true")
+
 LIVE_ENV="${REPO}/docker/phase2/container/live-env.sh"
 ENTRYPOINT=/usr/local/lib/sparr-image/entrypoint.sh
 
@@ -187,6 +194,9 @@ Phase 2 session -- Phase 1 collection with a learned residual.
   session.sh view [args...]     live view straight from the devices; stop the
                                 camera drivers first
   session.sh check [file.h5]    validate + summarise a recording (Phase 1 tool)
+  session.sh latency-report <dir>
+                                Camera/robot latency and sync from the Pilot
+                                traces under <dir> (recorded with SPARR_PILOT=1).
   session.sh validate [path]    Phase 2 KPIs: control rate, action fidelity,
                                 shadow integrity, success rate, cycle time
   session.sh verify             environment, transport, control-budget and
@@ -211,6 +221,9 @@ Environment overrides:
   SPARR_PHASE2_RUNS       (default ${RUNS})
   SPARR_INTERVENTION_LIBRARY (default ${INTERVENTION_LIBRARY})
   SPARR_ROS_DOMAIN_ID     (default ${ROS_DOMAIN_ID_VALUE})
+  SPARR_LATENCY           injected observation latency, e.g. "wrist_1=50,robot_state=20"
+                          (ms; names: robot_state, wrist_1, wrist_2, cameras, all)
+  SPARR_PILOT             1 records the Pilot timing trace (needs tools/build_pilot.sh)
   SPARR_ROBOT_SN          (default: robot.serial from the config; now ${ROBOT_SN})
 EOF
 }
@@ -491,6 +504,7 @@ cmd_collect() {
     -p "repository_root:=${REPO}" \
     -p "first_attempt_index:=${first_attempt}" \
     -p "output_directory_override:=${out}" \
+    "${LATENCY_ARGS[@]}" \
     -p use_sim_time:=false
 }
 
@@ -553,6 +567,7 @@ cmd_eval() {
     -p "repository_root:=${REPO}" \
     -p "first_attempt_index:=${first_attempt}" \
     -p "output_directory_override:=${out}" \
+    "${LATENCY_ARGS[@]}" \
     -p "eval_params_path:=${params}" \
     -p "eval_stochastic:=${stochastic}" \
     -p "publish_action_trace:=true" \
@@ -611,6 +626,7 @@ cmd_showcase() {
     -p "repository_root:=${REPO}" \
     -p "first_attempt_index:=${first_attempt}" \
     -p "output_directory_override:=${out}" \
+    "${LATENCY_ARGS[@]}" \
     -p "eval_params_path:=${params}" \
     -p "eval_stochastic:=false" \
     -p "fixed_conditions_path:=${conditions}" \
@@ -733,6 +749,17 @@ cmd_validate() {
   in_container python3 -m sparr_phase2_residual.validation "${target}" --verbose
 }
 
+cmd_latency_report() {
+  require_running
+  [[ $# -ge 1 ]] || fail "usage: ${0##*/} latency-report <session folder or trace .npz> [...] [--json]"
+  local args=() arg
+  for arg in "$@"; do
+    [[ ${arg} == -* || ${arg} = /* ]] || arg="${PWD}/${arg}"
+    args+=("${arg}")
+  done
+  in_container python3 -m sparr_phase1_collection.latency_report "${args[@]}"
+}
+
 cmd_test() {
   require_running
   in_container bash -lc "cd '${REPO}/ros2_ws/src/sparr_phase2_residual' && \
@@ -779,6 +806,7 @@ case ${1:-} in
   check)   shift; cmd_check "${1:-}" ;;
   validate) shift; cmd_validate "${1:-}" ;;
   verify)  shift; cmd_verify "$@" ;;
+  latency-report) shift; cmd_latency_report "$@" ;;
   test)    cmd_test ;;
   rebuild) cmd_rebuild ;;
   ""|-h|--help|help) usage ;;

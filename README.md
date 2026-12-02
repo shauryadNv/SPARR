@@ -34,6 +34,7 @@ reference rig uses two D405s; one or two cameras are supported).
 - [Inference: Run a Trained Residual](#inference-run-a-trained-residual)
 - [Offline Training from a Recorded Session](#offline-training-from-a-recorded-session)
 - [Optional Features](#optional-features)
+- [Latency Experiments](#latency-experiments)
 - [Monitoring and Analysis](#monitoring-and-analysis)
 - [Configuration Reference](#configuration-reference)
 - [Code Structure](#code-structure)
@@ -1169,6 +1170,86 @@ It combines with the success/failure split (each share is kept), e.g.
 `session.sh learner --online-success-fraction 0.5 --online-recency-mode decay`.
 With augmentation on, the online part of each batch is still drawn this way;
 the augmented share comes out of the demonstration half.
+
+## Latency Experiments
+
+Two switches, both off by default, for studying how camera and robot latency
+and their synchronization affect the policy. They work the same in Phase 1
+`collect`, Phase 2 `collect` (training) and `eval`.
+
+### Injecting latency
+
+`latency_injection` in `phase1_live.yaml`, or `SPARR_LATENCY` on the command
+line, delays what the policies observe, per stream and in milliseconds:
+
+```yaml
+latency_injection:
+  robot_state_ms: 0.0
+  wrist_1_ms: 0.0
+  wrist_2_ms: 0.0
+```
+
+```bash
+SPARR_LATENCY="wrist_1=66"            ./docker/phase2/session.sh eval ...   # one camera: the two cameras disagree
+SPARR_LATENCY="cameras=66"            ./docker/phase2/session.sh eval ...   # both cameras lag the robot
+SPARR_LATENCY="all=66"                ./docker/phase2/session.sh eval ...   # the whole observation is late
+SPARR_LATENCY="robot_state=20,wrist_2=100" ./docker/phase2/session.sh collect live
+```
+
+Names are `robot_state` (or `robot`), `wrist_1`, `wrist_2`, `cameras` (both)
+and `all` (all three); later pairs win, so `all=66,wrist_2=100` works. The
+command line overrides the config. The maximum is 1000 ms per stream.
+
+With a delay of `d` ms on a stream, every control tick gives the policies the
+sample of that stream the collector would have used `d` ms earlier: the robot
+state stamped at or before `newest - d`, and for a camera the frame closest to
+`newest - d`. Camera frames arrive every 33 ms at 30 fps, so a camera delay is
+realized to the nearest frame. The base policy, the residual and the action
+composed from the observed flange pose all use the delayed data, and it is
+what gets recorded and trained on.
+
+The freshness and camera-skew guards, the success check, the runaway guard and
+the reset motions always use the newest data, so injected latency never holds
+or ends a trial by itself. It cannot be combined with `interventions.enabled`.
+
+Each trial records the delays as `latency_injection_*_ms` attributes, the
+config in `metadata/collection_config`, and per step the undelayed state in
+`observations/extra/latency_reference_ros_stamp_ns` and
+`observations/extra/latency_true_flange_pose_world_xyzw`.
+
+### Measuring latency and sync with Pilot
+
+Pilot records
+when each robot state and camera frame reached the collector and which ones
+were newest at every policy tick. Build its library once, from a Pilot
+checkout (nothing from Pilot is copied into this repository):
+
+```bash
+tools/build_pilot.sh ~/workspaces/pilot        # -> .pilot/libpilot.so
+```
+
+Then add `SPARR_PILOT=1` to `collect` or `eval` (or set `pilot.enabled: true`):
+
+```bash
+SPARR_PILOT=1 ./docker/phase2/session.sh eval data/runs/my_first_run/current/actor_params_step25000.pkl --out data/eval/baseline
+./docker/phase2/session.sh latency-report data/eval/baseline
+```
+
+Every trial writes `<session folder>/pilot_trace/attempt_<N>_....npz`, one row
+per policy tick. The report gives, per stream: the arrival latency (message
+stamp to collector), the age of the newest sample and of the sample given to
+the policy at each tick, the injected delay as actually measured, the stream
+rate and how often a sample was repeated; and per pair of streams, the skew of
+the newest samples and of the samples given to the policy. Add `--json` for
+the numbers.
+
+The collector makes three Pilot calls: `pl_ingest_sensor` as each robot state
+and frame arrives, `pl_snapshot` at each policy tick, and `pl_get_trace` at
+the end of a trial (see `pilot_bridge.py`). Arrival latency starts at the
+message stamp, so it does not include what happens before the stamp is taken
+(camera exposure and readout, the robot driver). For the cameras' full
+latency, run Pilot's own `camera_latency` example, which films a timestamped
+QR code on the monitor.
 
 ## Monitoring and Analysis
 
