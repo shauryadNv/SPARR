@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -134,6 +135,12 @@ def phase1_config(source: str, out: str, noise_mm: str | None = None, seed: str 
             doc["trial_control"]["reset_flange_pose_world_xyzw"] = pose["reset_flange_pose_world_xyzw"]
             doc["trial_control"]["flange_to_tcp_xyzw"] = pose["flange_to_tcp_xyzw"]
             notes.append(f"reset pose preset from {pose.get('source', reset_json)} (no teach needed)")
+        source_frames = os.environ.get("SPARR_SOURCE_FRAMES", "")
+        if source_frames:
+            if source_frames not in {"0", "1"}:
+                raise SystemExit(f"SPARR_SOURCE_FRAMES must be 0 or 1, not {source_frames!r}")
+            doc["recording"]["record_source_frames"] = source_frames == "1"
+            notes.append(f"uncropped source frames {'on' if source_frames == '1' else 'off'} (SPARR_SOURCE_FRAMES)")
     except KeyError as exc:
         raise SystemExit(f"{source} lacks a key this config sets: {exc}")
     Path(out).write_text(f"# Generated from {source}: {'; '.join(notes) or 'unchanged'}.\n"

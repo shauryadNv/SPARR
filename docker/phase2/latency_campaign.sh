@@ -55,7 +55,10 @@
 #
 # Settings: SPARR_LAT_REF_TRIALS (50), SPARR_LAT_TRIALS (30), SPARR_TRAIN_TRIALS (200),
 # SPARR_LAT_DEMO_SUCCESSES (30), SPARR_EVAL_SEED (1000), SPARR_PILOT (1; 0 runs
-# without the timing trace).
+# without the timing trace). SPARR_SOURCE_FRAMES=0|1 on 'run': record the uncropped
+# camera frames or not (about 5x the disk of the crops the policy sees); the choice
+# is kept in _configs/source_frames for later runs. With 0, the free-disk guard
+# defaults to 40 GB instead of 150 (SPARR_MIN_FREE_GB still overrides).
 #
 # Checkpoints: the first eval step of each trained residual (a1_baseline,
 # c1_eval_all066, c2_eval_cameras066) evaluates every checkpoint tied for the best
@@ -446,8 +449,27 @@ train_step() {  # a fresh residual trained with the step's latency, on its demos
   echo "latency ${latency}" >>"${launch}/${DONE}"
 }
 
+SOURCE_FRAMES_FILE="${CONFIGS}/source_frames"
+apply_source_frames() {  # SPARR_SOURCE_FRAMES, or the choice an earlier run saved
+  if [[ -n ${SPARR_SOURCE_FRAMES:-} ]]; then
+    [[ ${SPARR_SOURCE_FRAMES} == [01] ]] || fail "SPARR_SOURCE_FRAMES must be 0 or 1"
+    echo "${SPARR_SOURCE_FRAMES}" > "${SOURCE_FRAMES_FILE}"
+  fi
+  [[ -f ${SOURCE_FRAMES_FILE} ]] || return 0
+  SPARR_SOURCE_FRAMES=$(<"${SOURCE_FRAMES_FILE}")
+  export SPARR_SOURCE_FRAMES   # read by collect-p1 when it regenerates the Phase 1 config
+  local value=true f
+  [[ ${SPARR_SOURCE_FRAMES} == 0 ]] && value=false
+  for f in "${EVAL_P1}" "${TRAIN_P1}"; do
+    grep -qE '^  record_source_frames: ' "${f}" || fail "no recording.record_source_frames in ${f}"
+    sed -i -E "s/^(  record_source_frames:) .*/\1 ${value}/" "${f}"
+  done
+  [[ ${SPARR_SOURCE_FRAMES} == 0 && -z ${SPARR_MIN_FREE_GB:-} ]] && MIN_FREE_GB=40
+  say "uncropped camera frames: $([[ ${value} == true ]] && echo recorded || echo 'not recorded (crops only)'); free-disk guard ${MIN_FREE_GB} GB"
+}
+
 cmd_lat_run() {
-  parse_run_opts "$@"; require_lat_prepared; preconditions; clear_stale_pause
+  parse_run_opts "$@"; require_lat_prepared; apply_source_frames; preconditions; clear_stale_pause
   local line name group kind policy latency trials stress
   while IFS='|' read -r name group kind policy latency trials stress; do
     [[ ${latency} == - ]] && latency=""
