@@ -1327,9 +1327,13 @@ training launches to `data/runs/<campaign>/<step>/`. The campaign name is
 (200). Steps are listed in `docker/phase2/container/latency_campaign_plan.py`.
 
 Evaluations use the evaluation seed (`SPARR_EVAL_SEED`, 1000) and the start and
-socket randomization of `phase1_live.yaml`. Group C evaluates each trained
-run's best checkpoint by last-20 training success
-(`SPARR_LAT_C_CHECKPOINT=last` for the final one). `report` also relates timing to
+socket randomization of `phase1_live.yaml`. The first evaluation of each
+trained residual (`a1_baseline`, `c1_eval_all066`, `c2_eval_cameras066`)
+evaluates every checkpoint tied for the best last-20 training success, the
+latest in `<step>/` and the others in `<step>_step<N>/`, and picks the one with
+the highest evaluation success (a tie goes to the later checkpoint); every
+later evaluation of that residual uses it. The choice and the candidates'
+results are in `data/eval/<campaign>/<train step>/SELECTED.json`. `report` also relates timing to
 success (`retrospective_no_injection.txt` over the steps without injected delay,
 `retrospective_all_steps.txt` over every step), using this campaign's
 recordings only. Trials that an input check

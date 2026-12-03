@@ -15,8 +15,10 @@
                          the step's latency); 'trials' is the accepted successes to collect
                  demos   export those recordings as the campaign's demonstrations
                  train   a fresh residual training run on those demonstrations
-        policy   what the step uses: for eval, the train step whose best checkpoint
-                 is evaluated; for demos, the phase1 step whose recordings it
+        policy   what the step uses: for eval, the train step whose checkpoint is
+                 evaluated (the first eval of a train step evaluates every checkpoint
+                 tied for its best last-20 training success and picks one for the
+                 rest); for demos, the phase1 step whose recordings it
                  exports; for train, the demos step it trains on
         latency  the SPARR_LATENCY string for the step
         stress   busy host CPU workers during the step: half | full | <count>
@@ -98,9 +100,10 @@ STEPS: list[tuple] = [
     ("a5_cpu_half", "A", "eval", BASELINE, "-", COND, "half"),
     ("a5_cpu_full", "A", "eval", BASELINE, "-", COND, "full"),
     # C: Phase 1 demonstrations and residual training both with delay; then the
-    # residual evaluated without it, with it, and with twice it.
-    *_trained("c1", "all", 66, [0, 66, 133]),
-    *_trained("c2", "cameras", 66, [0, 66, 133]),
+    # residual evaluated with it (first: that eval picks the checkpoint), without
+    # it, and with twice it.
+    *_trained("c1", "all", 66, [66, 0, 133]),
+    *_trained("c2", "cameras", 66, [66, 0, 133]),
     # D: the delay stays, its handling changes (baseline policy).
     # D1: cameras arrive late with their true stamps; newest-per-stream against
     # capture-time alignment.

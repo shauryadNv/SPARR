@@ -55,8 +55,14 @@
 #
 # Settings: SPARR_LAT_REF_TRIALS (50), SPARR_LAT_TRIALS (30), SPARR_TRAIN_TRIALS (200),
 # SPARR_LAT_DEMO_SUCCESSES (30), SPARR_EVAL_SEED (1000), SPARR_PILOT (1; 0 runs
-# without the timing trace), SPARR_LAT_C_CHECKPOINT (best | last: which checkpoint
-# of a trained residual is evaluated).
+# without the timing trace).
+#
+# Checkpoints: the first eval step of each trained residual (a1_baseline,
+# c1_eval_all066, c2_eval_cameras066) evaluates every checkpoint tied for the best
+# last-20 training success (the latest in <step>/, the others in <step>_step<N>/)
+# and picks the one with the highest eval success (a tie goes to the later
+# checkpoint). Every later eval of that residual uses the picked checkpoint; the
+# choice is in data/eval/<campaign>/<train step>/SELECTED.json.
 
 set -euo pipefail
 
@@ -71,7 +77,6 @@ COLLECT_P1="${BASE_PHASE1%.yaml}.latency_phase1.yaml"
 phase1_dir() { echo "${RUNS_ROOT}/_phase1/$1"; }
 demos_dir() { echo "${RUNS_ROOT}/_demos/$1"; }
 PILOT=${SPARR_PILOT:-1}
-C_CHECKPOINT=${SPARR_LAT_C_CHECKPOINT:-best}
 REPORT="${EVAL_ROOT}/_report"
 # Stops either collector: the Phase 2 one (eval, train) or the Phase 1 one (base).
 COLLECTOR_PAT='[s]parr_phase2_residual[.]main --ros-args|[s]parr_phase1_collector'
@@ -137,11 +142,14 @@ selected_steps() {  # the step lines chosen by --group / --only / --from
   return 0
 }
 
-step_done() {  # name kind
+step_done() {  # name kind [policy]
   case $2 in
     train)  run_done "$1" ;;
     phase1) [[ -f $(phase1_dir "$1")/${DONE} ]] ;;
     demos)  [[ -f $(demos_dir "$1")/${DONE} ]] ;;
+    eval)   [[ -f ${EVAL_ROOT}/$1/${DONE} ]] || return 1
+            # A selection eval is done once every tied checkpoint has run and one is picked.
+            [[ $(first_eval_of "${3:-}") != "$1" || -f $(selected_json "$3") ]] ;;
     *)      [[ -f ${EVAL_ROOT}/$1/${DONE} ]] ;;
   esac
 }
@@ -211,26 +219,98 @@ require_lat_prepared() {
   fi
 }
 
-# --- one measurement step: a fixed policy (or the base policy alone) for N trials ----
-policy_params() {  # <train step> -> the params file to evaluate
-  local policy=$1 launch sel best final
-  run_done "${policy}" || return 1
-  launch=$(readlink -f "${RUNS_ROOT}/${policy}/current")
-  if [[ ${C_CHECKPOINT} == last ]]; then echo "${launch}/actor_params.pkl"; return 0; fi
-  sel=$(select_checkpoints "${policy}")
-  read -r best final <<<"${sel}"
-  if (( best == final )); then echo "${launch}/actor_params.pkl"
-  else echo "${launch}/actor_params_step${best}.pkl"; fi
+# --- checkpoint choice for a trained residual ------------------------------------------
+first_eval_of() {  # train step -> the first eval step that uses it (its selection eval)
+  [[ -n $1 ]] || return 0
+  printf '%s\n' "${STEPS[@]}" | awk -F'|' -v p="$1" '$3 == "eval" && $4 == p { print $1; exit }'
 }
 
+selected_json() { echo "${EVAL_ROOT}/$1/SELECTED.json"; }
+
+tied_steps() {  # train step -> checkpoints tied for the best last-20 rate, latest first
+  python3 -c "import json, sys
+d = json.load(open(sys.argv[1]))
+print(' '.join(str(c['step']) for c in sorted(d['checkpoints'], key=lambda c: -c['step'])
+               if c['sr_last20'] is not None and c['sr_last20'] == d['best_sr_last20']))" "$(ckpt_json "$1")"
+}
+
+step_params() {  # train step, checkpoint step -> its params file (exported if needed)
+  local policy=$1 n=$2 launch final
+  launch=$(readlink -f "${RUNS_ROOT}/${policy}/current")
+  final=$(python3 -c "import json, sys; print(json.load(open(sys.argv[1]))['final_step'])" "$(ckpt_json "${policy}")")
+  if (( n == final )); then echo "${launch}/actor_params.pkl"; return 0; fi
+  if [[ ! -f ${launch}/actor_params_step${n}.pkl ]]; then
+    say "${policy}: exporting checkpoint_${n} -> actor_params_step${n}.pkl" >&2
+    mkdir -p "${EVAL_ROOT}/_logs"
+    SPARR_CONFIG="${TRAIN_P1}" SPARR_PHASE2_CONFIG="${CONFIGS}/baseline.yaml" \
+      "${SESSION}" export "${launch}" "${n}" </dev/null >>"${EVAL_ROOT}/_logs/${policy}.export.log" 2>&1 ||
+      fail "${policy}: exporting checkpoint ${n} failed (see ${EVAL_ROOT}/_logs/${policy}.export.log)"
+    [[ -f ${launch}/actor_params_step${n}.pkl ]] || fail "${policy}: the export wrote no actor_params_step${n}.pkl"
+  fi
+  echo "${launch}/actor_params_step${n}.pkl"
+}
+
+write_selection() {  # selection eval, train step: pick the tied checkpoint with the best eval success
+  local name=$1 policy=$2 n args=() first=1
+  for n in $(tied_steps "${policy}"); do
+    if (( first )); then args+=("${n}:${EVAL_ROOT}/${name}"); first=0
+    else args+=("${n}:${EVAL_ROOT}/${name}_step${n}"); fi
+  done
+  python3 -c "import json, re, sys
+out, results = sys.argv[1], []
+for arg in sys.argv[2:]:
+    step, folder = arg.split(':', 1)
+    text = open(folder + '/CAMPAIGN_DONE').read()
+    m = re.findall(r'successes (\d+)/(\d+)', text)
+    ok, n = map(int, m[-1])
+    results.append({'step': int(step), 'eval_successes': ok, 'eval_trials': n, 'folder': folder})
+best = max(results, key=lambda r: (r['eval_successes'] / max(r['eval_trials'], 1), r['step']))
+json.dump({'selected_step': best['step'], 'by': 'highest eval success among checkpoints tied for the best last-20 training success; tie -> later step',
+           'candidates': results}, open(out, 'w'), indent=1)
+print(' '.join(f\"step{r['step']}={r['eval_successes']}/{r['eval_trials']}\" for r in results), '-> step', best['step'])" \
+    "$(selected_json "${policy}")" "${args[@]}"
+}
+
+policy_params() {  # train step -> the params file of its picked checkpoint
+  local policy=$1 json
+  json=$(selected_json "${policy}")
+  [[ -f ${json} ]] || return 1
+  step_params "${policy}" "$(python3 -c "import json, sys; print(json.load(open(sys.argv[1]))['selected_step'])" "${json}")"
+}
+
+# --- one measurement step: a fixed policy (or the base policy alone) for N trials ----
 measure_one() {
   local name=$1 kind=$2 policy=$3 latency=$4 trials=$5 stress=$6
-  local out="${EVAL_ROOT}/${name}" params=""
-  if [[ ${kind} == eval ]]; then
-    params=$(policy_params "${policy}") ||
-      { say "${name}: its policy (${policy}) is not trained yet, skipping"; return 0; }
-    [[ -f ${params} ]] || fail "${name}: no ${params}"
+  if [[ ${kind} != eval ]]; then
+    measure_dir "${EVAL_ROOT}/${name}" "${kind}" "" "${latency}" "${trials}" "${stress}"
+    return 0
   fi
+  run_done "${policy}" || { say "${name}: its policy (${policy}) is not trained yet, skipping"; return 0; }
+  select_checkpoints "${policy}" >/dev/null
+  if [[ $(first_eval_of "${policy}") == "${name}" ]]; then
+    local steps n out first=1
+    read -ra steps <<<"$(tied_steps "${policy}")"
+    say "${name}: ${#steps[@]} checkpoint(s) of ${policy} tied for the best last-20 training success: ${steps[*]}"
+    for n in "${steps[@]}"; do
+      if (( first )); then out="${EVAL_ROOT}/${name}"; first=0; else out="${EVAL_ROOT}/${name}_step${n}"; fi
+      if [[ -f ${out}/${DONE} && ${FORCE} == 0 ]]; then
+        say "${name} @ checkpoint ${n}: already evaluated ($(basename "${out}"))"; continue
+      fi
+      measure_dir "${out}" eval "$(step_params "${policy}" "${n}")" "${latency}" "${trials}" "${stress}"
+    done
+    say "${name}: picked $(write_selection "${name}" "${policy}")"
+    return 0
+  fi
+  local params
+  params=$(policy_params "${policy}") ||
+    fail "${name}: no checkpoint of ${policy} picked yet; run its first eval step ($(first_eval_of "${policy}")) first"
+  measure_dir "${EVAL_ROOT}/${name}" eval "${params}" "${latency}" "${trials}" "${stress}"
+}
+
+measure_dir() {  # out kind params latency trials stress
+  local out=$1 kind=$2 params=$3 latency=$4 trials=$5 stress=$6 name
+  name=$(basename "${out}")
+  [[ ${kind} != eval || -f ${params} ]] || fail "${name}: no ${params}"
   check_disk
   mkdir -p "${out}" "${EVAL_ROOT}/_logs"
   local clog="${EVAL_ROOT}/_logs/${name}.collector.log" tlog="${EVAL_ROOT}/_logs/${name}.trials.log"
@@ -238,7 +318,7 @@ measure_one() {
     echo "latency ${latency:-none}"; echo "cpu_stress ${stress}"; echo "trials ${trials}";
     echo "pilot ${PILOT}"; echo "eval_seed ${EVAL_SEED}"; echo "started $(date -u +%FT%TZ)"; } >"${out}/STEP"
   ACTIVE="${name}"
-  say "=== ${name}: ${kind}, latency '${latency:-none}', cpu load ${stress}, ${trials} trials -> ${out}"
+  say "=== ${name}: ${kind}${params:+ ${params##*/}}, latency '${latency:-none}', cpu load ${stress}, ${trials} trials -> ${out}"
   [[ ${stress} == - ]] || stress_start "${stress}"
 
   if [[ ${kind} == base ]]; then
@@ -257,7 +337,7 @@ measure_one() {
   tail -2 "${tlog}" | sed 's/^/    /'
   close_session
   stress_stop
-  (( rc == 0 )) || fail "${name} stopped early (exit ${rc}; see ${tlog}). Rerun: ${0##*/} run --from ${name}"
+  (( rc == 0 )) || fail "${name} stopped early (exit ${rc}; see ${tlog}). Rerun: ${0##*/} run --from ${name%_step*}"
   { echo "campaign ${CAMPAIGN} step ${name}"; echo "finished $(date -u +%FT%TZ)"; tail -1 "${tlog}"; } >"${out}/${DONE}"
 }
 
@@ -361,7 +441,7 @@ cmd_lat_run() {
   local line name group kind policy latency trials stress
   while IFS='|' read -r name group kind policy latency trials stress; do
     [[ ${latency} == - ]] && latency=""
-    if step_done "${name}" "${kind}" && [[ ${FORCE} == 0 ]]; then
+    if step_done "${name}" "${kind}" "${policy}" && [[ ${FORCE} == 0 ]]; then
       say "${name}: already done, skipping"; continue
     fi
     case ${kind} in
@@ -381,7 +461,7 @@ cmd_lat_plan() {
   printf '%-28s %-3s %-6s %-22s %-5s %-7s %-5s %s\n' step grp kind uses cpu trials state latency
   local name group kind policy latency trials stress total=0 todo=0 state shown
   while IFS='|' read -r name group kind policy latency trials stress; do
-    state=todo; step_done "${name}" "${kind}" && state=done
+    state=todo; step_done "${name}" "${kind}" "${policy}" && state=done
     shown=${trials}
     case ${kind} in
       phase1) shown="${trials}succ"; trials=$((trials * 2)) ;;  # ~50% base success: about twice the trials
@@ -399,8 +479,9 @@ cmd_lat_report() {
   mkdir -p "${REPORT}"
   local dirs=() name d
   for name in $(step_names); do
-    d="${EVAL_ROOT}/${name}"
-    compgen -G "${d}/*.h5" >/dev/null && dirs+=("${d}")
+    for d in "${EVAL_ROOT}/${name}" "${EVAL_ROOT}/${name}"_step*; do
+      compgen -G "${d}/*.h5" >/dev/null && dirs+=("${d}")
+    done
   done
   (( ${#dirs[@]} )) || fail "no recordings under ${EVAL_ROOT} yet"
   say "success, cycle time, smoothness and timing per step"
@@ -410,7 +491,7 @@ cmd_lat_report() {
   # with no injected delay (timing as the rig produces it), then every step.
   local natural=() line kind latency
   for d in "${dirs[@]}"; do
-    line=$(step_line "$(basename "${d}")"); kind=$(cut -d'|' -f3 <<<"${line}"); latency=$(cut -d'|' -f5 <<<"${line}")
+    line=$(step_line "$(basename "${d%_step*}")"); kind=$(cut -d'|' -f3 <<<"${line}"); latency=$(cut -d'|' -f5 <<<"${line}")
     [[ ${kind} == eval && ${latency} == - ]] && natural+=("${d}")
   done
   if (( ${#natural[@]} )); then
