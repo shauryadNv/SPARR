@@ -1286,7 +1286,7 @@ the Pilot timing trace.
 | --- | --- | --- |
 | A | `a2_base_only`, `a0_phase1`, `a0_demos`, `a0_train_baseline`, `a1_baseline`, `a5_cpu_half`, `a5_cpu_full` | nothing (reference): the base policy alone; then fresh Phase 1 demonstrations, the baseline residual trained on them and evaluated; then with the host CPU kept busy |
 | B | `b1_all_<ms>`, `b2_cameras_<ms>`, `b3_wrist1_<ms>`, `b4_robot_<ms>`, `b5_base_robot_<ms>` | a policy trained without delay, run with injected delay |
-| C | `c1_train_all066` + `c1_eval_all{000,066,133}`, `c2_train_cameras066` + `c2_eval_cameras{000,066,133}` | a residual trained with delay, run without it, with it and with twice it |
+| C | `c1_{phase1,demos,train}_all066` + `c1_eval_all{000,066,133}`, `c2_*_cameras066` + `c2_eval_cameras{000,066,133}` | fresh Phase 1 demonstrations and residual training both with delay; the residual then run without it, with it and with twice it |
 | D | `d1_transport_{latest,aligned}_<ms>`, `d3_infer_<ms>`, `d3_stall_080`, `d3_stall_080_sad060`, `d4_truepose_robot_<ms>` | the delay stays, its handling changes: capture-time alignment, stale-action discard, composing on the newest pose |
 
 ```bash
@@ -1307,12 +1307,14 @@ docker/phase2/latency_campaign.sh report               # tables -> data/eval/<ca
 The baseline SPARR policy is made inside the campaign, from fresh data:
 `a0_phase1` runs the base policy (sampled, training seed, the same start and
 socket-observation randomization as everything else) until 30 trials are
-accepted (`SPARR_LAT_DEMO_SUCCESSES`), into `data/runs/<campaign>/_phase1/`;
+accepted (`SPARR_LAT_DEMO_SUCCESSES`), into `data/runs/<campaign>/_phase1/a0_phase1/`;
 `a0_demos` exports them as the demonstrations; `a0_train_baseline` trains the
 residual on them. Every residual evaluation of groups A, B and D uses that
-policy's best checkpoint, and the group C runs train on the same
-demonstrations. A stopped Phase 1 collection resumes with only the successes
-still missing.
+policy's best checkpoint. Each group C run does the same with its injected
+latency switched on throughout: its own Phase 1 collection (`c*_phase1_*`, so
+the demonstrations hold the delayed observations the residual will see), its
+own export (`c*_demos_*`) and its training. A stopped Phase 1 collection
+resumes with only the successes still missing.
 
 The robot driver and both camera drivers must be running, as for `campaign.sh`.
 A finished step is skipped, so after a stop run the same command again;

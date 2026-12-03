@@ -11,16 +11,20 @@
       name|group|kind|policy|latency|trials|stress      ('-' = none)
         kind     eval    a fixed residual policy on the robot
                  base    the base policy alone (Phase 1 collector), eval seed
-                 phase1  fresh Phase 1 demonstrations (base policy, training seed);
-                         'trials' is the number of accepted successes to collect
+                 phase1  fresh Phase 1 demonstrations (base policy, training seed,
+                         the step's latency); 'trials' is the accepted successes to collect
                  demos   export those recordings as the campaign's demonstrations
                  train   a fresh residual training run on those demonstrations
-        policy   the train step whose best checkpoint is evaluated
+        policy   what the step uses: for eval, the train step whose best checkpoint
+                 is evaluated; for demos, the phase1 step whose recordings it
+                 exports; for train, the demos step it trains on
         latency  the SPARR_LATENCY string for the step
         stress   busy host CPU workers during the step: half | full | <count>
-  latency_campaign_plan.py configs <phase2_live.yaml> <out_dir> [--seed-lengths F.json]
-      <out_dir>/baseline.yaml (every optional feature off; used by all evals)
-      and one identical <train step>.yaml per train step.
+  latency_campaign_plan.py configs <phase2_live.yaml> <out_dir> [--demos-root DIR]
+      <out_dir>/baseline.yaml (every optional feature off; used by all evals) and
+      one <train step>.yaml per train step, the same except for the promotion seed
+      lengths of its own demonstrations (DIR/<demos step>/promotion_seed_lengths.json,
+      once that export has finished).
   latency_campaign_plan.py eval-p1 <phase1_live.yaml> <out.yaml> <seed> <reset.json>
       phase1_live.yaml with the evaluation seed and the preset reset pose.
   latency_campaign_plan.py collect-p1 <phase1_live.yaml> <out.yaml> <reset.json> <successes>
@@ -59,8 +63,16 @@ def _sweep(prefix: str, group: str, kind: str, target: str, delays: list[int]) -
 
 
 def _trained(prefix: str, target: str, train_ms: int, eval_ms: list[int]) -> list[tuple]:
-    train = f"{prefix}_train_{target}{train_ms:03d}"
-    steps = [(train, "C", "train", "-", f"{target}={train_ms}", TRAIN, "-")]
+    """Phase 1 demonstrations, the export and the training, all with the same
+    injected latency; then the trained residual evaluated at each of eval_ms."""
+    tag = f"{target}{train_ms:03d}"
+    latency = f"{target}={train_ms}"
+    phase1, demos, train = f"{prefix}_phase1_{tag}", f"{prefix}_demos_{tag}", f"{prefix}_train_{tag}"
+    steps = [
+        (phase1, "C", "phase1", "-", latency, DEMO_SUCCESSES, "-"),
+        (demos, "C", "demos", phase1, "-", 0, "-"),
+        (train, "C", "train", demos, latency, TRAIN, "-"),
+    ]
     steps += [(f"{prefix}_eval_{target}{d:03d}", "C", "eval", train,
                f"{target}={d}" if d else "-", COND, "-") for d in eval_ms]
     return steps
@@ -73,8 +85,8 @@ STEPS: list[tuple] = [
     # trained on them, and that residual evaluated.
     ("a2_base_only", "A", "base", "-", "-", REF, "-"),
     ("a0_phase1", "A", "phase1", "-", "-", DEMO_SUCCESSES, "-"),
-    ("a0_demos", "A", "demos", "-", "-", 0, "-"),
-    (BASELINE, "A", "train", "-", "-", TRAIN, "-"),
+    ("a0_demos", "A", "demos", "a0_phase1", "-", 0, "-"),
+    (BASELINE, "A", "train", "a0_demos", "-", TRAIN, "-"),
     ("a1_baseline", "A", "eval", BASELINE, "-", REF, "-"),
     # B: the baseline policy under injected delay.
     *_sweep("b1_all", "B", "eval", "all", [33, 66, 100, 133, 200]),
@@ -85,7 +97,8 @@ STEPS: list[tuple] = [
     # A5: the baseline policy while the host CPU is busy (no injected delay).
     ("a5_cpu_half", "A", "eval", BASELINE, "-", COND, "half"),
     ("a5_cpu_full", "A", "eval", BASELINE, "-", COND, "full"),
-    # C: train with delay, then evaluate without it, with it, and with twice it.
+    # C: Phase 1 demonstrations and residual training both with delay; then the
+    # residual evaluated without it, with it, and with twice it.
     *_trained("c1", "all", 66, [0, 66, 133]),
     *_trained("c2", "cameras", 66, [0, 66, 133]),
     # D: the delay stays, its handling changes (baseline policy).
@@ -114,24 +127,26 @@ def steps() -> None:
         print("|".join(str(field) for field in step))
 
 
-def configs(source: str, out_dir: str, seed_lengths: str | None) -> None:
+def configs(source: str, out_dir: str, demos_root: str | None) -> None:
     base = yaml.safe_load(Path(source).read_text())
-    doc = copy.deepcopy(base)
     for key, value in campaign_configs.COMMON.items():
-        campaign_configs.set_path(doc, key, value)
-    if seed_lengths:
-        campaign_configs.set_path(doc, "residual.runtime.promotion_seed_lengths",
-                                  json.loads(Path(seed_lengths).read_text()))
+        campaign_configs.set_path(base, key, value)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    body = yaml.safe_dump(doc, sort_keys=False)
-    for name in ["baseline"] + [s[0] for s in STEPS if s[2] == "train"]:
+    targets = [("baseline", None)] + [(st[0], st[3]) for st in STEPS if st[2] == "train"]
+    for name, demos in targets:
+        doc = copy.deepcopy(base)
+        note = "promotion seed lengths from the source config"
+        lengths = Path(demos_root) / demos / "promotion_seed_lengths.json" if demos_root and demos else None
+        if lengths and lengths.is_file() and (lengths.parent / "CAMPAIGN_DONE").is_file():
+            campaign_configs.set_path(doc, "residual.runtime.promotion_seed_lengths",
+                                      json.loads(lengths.read_text()))
+            note = f"promotion seed lengths of {demos}"
         path = out / f"{name}.yaml"
         path.write_text(f"# Generated by latency_campaign_plan.py from {source} for '{name}':\n"
-                        "# every optional feature off; latency is set per step on the command line.\n"
-                        + body)
+                        f"# every optional feature off ({note}); latency is set per step on the command line.\n"
+                        + yaml.safe_dump(doc, sort_keys=False))
         print(path)
-
 
 def collect_p1(source: str, out: str, reset_json: str, successes: str) -> None:
     campaign_configs.phase1_config(source, out, reset_json=reset_json)
@@ -153,14 +168,14 @@ def main(argv: list[str]) -> int:
     if cmd == "steps":
         steps()
     elif cmd == "configs":
-        seed_lengths = None
-        if "--seed-lengths" in rest:
-            i = rest.index("--seed-lengths")
-            seed_lengths = rest[i + 1]
+        demos_root = None
+        if "--demos-root" in rest:
+            i = rest.index("--demos-root")
+            demos_root = rest[i + 1]
             del rest[i:i + 2]
         if len(rest) != 2:
-            raise SystemExit("usage: latency_campaign_plan.py configs <phase2_live.yaml> <out_dir> [--seed-lengths F]")
-        configs(rest[0], rest[1], seed_lengths)
+            raise SystemExit("usage: latency_campaign_plan.py configs <phase2_live.yaml> <out_dir> [--demos-root DIR]")
+        configs(rest[0], rest[1], demos_root)
     elif cmd == "collect-p1":
         if len(rest) != 4:
             raise SystemExit("usage: latency_campaign_plan.py collect-p1 <phase1_live.yaml> <out.yaml> <reset.json> <successes>")
