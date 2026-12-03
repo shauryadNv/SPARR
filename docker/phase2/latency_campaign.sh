@@ -213,8 +213,15 @@ c = C.load('${f}'); assert c.trial_control.reset_flange_pose_world_xyzw" || fail
 }
 
 require_lat_prepared() {
-  [[ -f ${POLICY} && -f ${RESET_JSON} && -f ${EVAL_P1} && -f ${TRAIN_P1} && -f ${CONFIGS}/baseline.yaml ]] ||
+  local f missing=()
+  for f in "${POLICY}" "${RESET_JSON}" "${EVAL_P1}" "${TRAIN_P1}" "${CONFIGS}/baseline.yaml"; do
+    [[ -f ${f} ]] || missing+=("${f}")
+  done
+  if (( ${#missing[@]} )); then
+    echo "campaign '${CAMPAIGN}' (SPARR_CAMPAIGN) in ${REPO}, Phase 1 config ${BASE_PHASE1} (SPARR_CONFIG)" >&2
+    printf '  missing: %s\n' "${missing[@]}" >&2
     fail "not prepared: ${0##*/} prepare --from-campaign <data/runs/NAME>"
+  fi
   if [[ ${PILOT} == 1 ]]; then
     [[ -e ${REPO}/.pilot/libpilot.so ]] ||
       fail "no ${REPO}/.pilot/libpilot.so: tools/build_pilot.sh <pilot checkout> (or SPARR_PILOT=0 to run without the timing trace)"
