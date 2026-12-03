@@ -1330,6 +1330,12 @@ per 30-trial evaluation). `SPARR_SOURCE_FRAMES=0 ... latency_campaign.sh run`
 records only the crops the policy sees (about a fifth of the disk), keeps that
 choice for later runs, and lowers the free-disk guard from 150 to 40 GB
 (`SPARR_MIN_FREE_GB` overrides it).
+After its steps, `run` tops up every finished evaluation to
+`SPARR_LAT_TOPUP_TRIALS` (50) counted trials: a second session in the same
+folder resumes the randomization at the next trial index (`session.sh eval
+--resume N`), so the added trials get the start offsets and socket noise a
+straight 50-trial run would have. The last step, `a1_recheck`, evaluates the
+baseline policy again without injected delay, as a check for drift.
 
 Evaluations use the evaluation seed (`SPARR_EVAL_SEED`, 1000) and the start and
 socket randomization of `phase1_live.yaml`. The first evaluation of each

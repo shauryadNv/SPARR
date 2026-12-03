@@ -126,6 +126,9 @@ STEPS: list[tuple] = [
     # D4: robot state late, command built on the newest pose (compare b4_robot_<ms>).
     *[(f"d4_truepose_robot_{d:03d}", "D", "eval", BASELINE,
        f"robot_state={d},compose_true_pose=1", COND, "-") for d in (40, 66, 100)],
+    # Last: the baseline policy (its picked checkpoint) again, no injected delay, as a
+    # check that nothing drifted over the campaign (compare a1_baseline_step<N>).
+    ("a1_recheck", "A", "eval", BASELINE, "-", REF, "-"),
 ]
 
 

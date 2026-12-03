@@ -60,6 +60,14 @@
 # is kept in _configs/source_frames for later runs. With 0, the free-disk guard
 # defaults to 40 GB instead of 150 (SPARR_MIN_FREE_GB still overrides).
 #
+# Top-ups: after its steps, 'run' brings every finished eval and base step that
+# has fewer than SPARR_LAT_TOPUP_TRIALS (50; 0 turns it off) counted trials up to
+# that count. The new session resumes the randomization at the next trial index
+# (session.sh --resume), so trials 31..50 get the start offsets and socket noise a
+# straight 50-trial run would have; it writes a second file in the same folder.
+# For a trained residual's first eval, the picked checkpoint's folder is topped up.
+# An interrupted top-up continues from where it stopped on the next 'run'.
+#
 # Checkpoints: the first eval step of each trained residual (a1_baseline,
 # c1_eval_all066, c2_eval_cameras066) evaluates every checkpoint tied for the best
 # last-20 training success (the latest in <step>/, the others in <step>_step<N>/)
@@ -80,6 +88,7 @@ COLLECT_P1="${BASE_PHASE1%.yaml}.latency_phase1.yaml"
 phase1_dir() { echo "${RUNS_ROOT}/_phase1/$1"; }
 demos_dir() { echo "${RUNS_ROOT}/_demos/$1"; }
 PILOT=${SPARR_PILOT:-1}
+TOPUP=${SPARR_LAT_TOPUP_TRIALS:-50}
 REPORT="${EVAL_ROOT}/_report"
 # Stops either collector: the Phase 2 one (eval, train) or the Phase 1 one (base).
 COLLECTOR_PAT='[s]parr_phase2_residual[.]main --ros-args|[s]parr_phase1_collector'
@@ -310,14 +319,23 @@ measure_one() {
   measure_dir "${EVAL_ROOT}/${name}" eval "${params}" "${latency}" "${trials}" "${stress}"
 }
 
-measure_dir() {  # out kind params latency trials stress
-  local out=$1 kind=$2 params=$3 latency=$4 trials=$5 stress=$6 name
+measure_dir() {  # out kind params latency trials stress [resume index: a top-up]
+  local out=$1 kind=$2 params=$3 latency=$4 trials=$5 stress=$6 resume=${7:-} name
   name=$(basename "${out}")
   [[ ${kind} != eval || -f ${params} ]] || fail "${name}: no ${params}"
   check_disk
+  if [[ -n ${resume} ]]; then
+    # A top-up keeps the closed recordings; only a crashed session's .partial.h5 goes.
+    local partial aside
+    for partial in "${out}"/*.partial.h5; do
+      [[ -f ${partial} ]] || continue
+      aside="${EVAL_ROOT}/_superseded/${name}/topup_partial_$(date -u +%Y%m%dT%H%M%SZ)"
+      mkdir -p "${aside}"; mv -t "${aside}" "${partial}"
+      say "${name}: moved an unfinished top-up recording to ${aside}"
+    done
   # Recordings already here are from an attempt that did not finish (or a --force
   # redo): move them aside so this step's folder holds exactly one complete run.
-  if compgen -G "${out}/*.h5" >/dev/null || [[ -d ${out}/pilot_trace ]]; then
+  elif compgen -G "${out}/*.h5" >/dev/null || [[ -d ${out}/pilot_trace ]]; then
     local aside
     aside="${EVAL_ROOT}/_superseded/${name}/$([[ -f ${out}/${DONE} ]] && echo redone || echo interrupted)_$(date -u +%Y%m%dT%H%M%SZ)"
     mkdir -p "${aside}"
@@ -326,21 +344,27 @@ measure_dir() {  # out kind params latency trials stress
   fi
   mkdir -p "${out}" "${EVAL_ROOT}/_logs"
   local clog="${EVAL_ROOT}/_logs/${name}.collector.log" tlog="${EVAL_ROOT}/_logs/${name}.trials.log"
-  [[ -s ${tlog} ]] && echo "==== new attempt $(date -u +%FT%TZ) ====" >>"${tlog}"
+  if [[ -n ${resume} ]]; then
+    echo "==== top-up $(date -u +%FT%TZ): ${trials} more trials from trial index ${resume} ====" >>"${tlog}"
+  else
+    [[ -s ${tlog} ]] && echo "==== new attempt $(date -u +%FT%TZ) ====" >>"${tlog}"
+  fi
   { echo "step ${name}"; echo "kind ${kind}"; echo "policy ${params:-base policy alone}";
     echo "latency ${latency:-none}"; echo "cpu_stress ${stress}"; echo "trials ${trials}";
-    echo "pilot ${PILOT}"; echo "eval_seed ${EVAL_SEED}"; echo "started $(date -u +%FT%TZ)"; } >"${out}/STEP"
+    [[ -n ${resume} ]] && echo "resume_index ${resume}"
+    echo "pilot ${PILOT}"; echo "eval_seed ${EVAL_SEED}"; echo "started $(date -u +%FT%TZ)";
+  } >"${out}/$([[ -n ${resume} ]] && echo "STEP.topup_${resume}" || echo STEP)"
   ACTIVE="${name}"
-  say "=== ${name}: ${kind}${params:+ ${params##*/}}, latency '${latency:-none}', cpu load ${stress}, ${trials} trials -> ${out}"
+  say "=== ${name}: ${kind}${params:+ ${params##*/}}, latency '${latency:-none}', cpu load ${stress}, ${trials} trials$([[ -n ${resume} ]] && echo " (top-up from trial index ${resume})") -> ${out}"
   [[ ${stress} == - ]] || stress_start "${stress}"
 
   if [[ ${kind} == base ]]; then
     SPARR_CONFIG="${EVAL_P1}" SPARR_LATENCY="${latency}" SPARR_PILOT="${PILOT}" \
-      "${SESSION}" base --out "${out}" </dev/null >>"${clog}" 2>&1 &
+      "${SESSION}" base --out "${out}" ${resume:+--resume "${resume}"} </dev/null >>"${clog}" 2>&1 &
   else
     SPARR_CONFIG="${EVAL_P1}" SPARR_PHASE2_CONFIG="${CONFIGS}/baseline.yaml" \
       SPARR_LATENCY="${latency}" SPARR_PILOT="${PILOT}" \
-      "${SESSION}" eval "${params}" --out "${out}" </dev/null >>"${clog}" 2>&1 &
+      "${SESSION}" eval "${params}" --out "${out}" ${resume:+--resume "${resume}"} </dev/null >>"${clog}" 2>&1 &
   fi
   BG_PIDS+=($!)
   wait_for_collector "${BG_PIDS[-1]}" 600 ||
@@ -350,8 +374,51 @@ measure_dir() {  # out kind params latency trials stress
   tail -2 "${tlog}" | sed 's/^/    /'
   close_session
   stress_stop
+  if [[ -n ${resume} ]]; then
+    (( rc == 0 )) || fail "${name}: top-up stopped early (exit ${rc}; see ${tlog}). '${0##*/} run' continues it"
+    local counts
+    read -ra counts <<<"$(folder_counts "${out}")"
+    # Last line: the combined count, which write_selection would read.
+    { echo "campaign ${CAMPAIGN} step ${name}"; echo "finished $(date -u +%FT%TZ) (topped up)";
+      echo "successes ${counts[2]}/${counts[0]} over all sessions in this folder"; } >"${out}/${DONE}"
+    return 0
+  fi
   (( rc == 0 )) || fail "${name} stopped early (exit ${rc}; see ${tlog}). Rerun: ${0##*/} run --from ${name%_step*}"
   { echo "campaign ${CAMPAIGN} step ${name}"; echo "finished $(date -u +%FT%TZ)"; tail -1 "${tlog}"; } >"${out}/${DONE}"
+}
+
+folder_counts() {  # dir -> "counted next_trial_index successes" over its closed recordings
+  cexec python3 -c "import glob, sys, h5py
+counted = successes = 0; top = -1
+for path in sorted(glob.glob(sys.argv[1] + '/*.h5')):
+    if path.endswith('.partial.h5'):
+        continue
+    with h5py.File(path, 'r') as f:
+        for g in f['trials'].values():
+            label = g.attrs.get('operator_label', '')
+            label = label.decode() if isinstance(label, bytes) else str(label)
+            if label in ('success', 'failure'):
+                counted += 1; successes += label == 'success'
+                top = max(top, int(g.attrs['attempt_index']))
+print(counted, top + 1, successes)" "$1"
+}
+
+topup_one() {  # name kind policy latency stress: bring a finished step up to TOPUP counted trials
+  local name=$1 kind=$2 policy=$3 latency=$4 stress=$5 out params="" counts
+  step_done "${name}" "${kind}" "${policy}" || return 0
+  out="${EVAL_ROOT}/${name}"
+  if [[ ${kind} == eval ]]; then
+    params=$(policy_params "${policy}") || return 0
+    if [[ $(first_eval_of "${policy}") == "${name}" ]]; then
+      out=$(python3 -c "import json, sys
+d = json.load(open(sys.argv[1]))
+print(next(c['folder'] for c in d['candidates'] if c['step'] == d['selected_step']))" "$(selected_json "${policy}")")
+    fi
+  fi
+  read -ra counts <<<"$(folder_counts "${out}")"
+  (( counts[0] < TOPUP )) || return 0
+  say "$(basename "${out}"): ${counts[0]} counted trials, topping up to ${TOPUP} from trial index ${counts[1]}"
+  measure_dir "${out}" "${kind}" "${params}" "${latency}" "$((TOPUP - counts[0]))" "${stress}" "${counts[1]}"
 }
 
 # --- fresh Phase 1 demonstrations ----------------------------------------------------
@@ -483,6 +550,14 @@ cmd_lat_run() {
       *)      measure_one "${name}" "${kind}" "${policy}" "${latency}" "${trials}" "${stress}" ;;
     esac
   done < <(selected_steps)
+  if (( TOPUP > 0 )); then
+    say "top-ups: every finished eval and base step to ${TOPUP} counted trials"
+    while IFS='|' read -r name group kind policy latency trials stress; do
+      [[ ${kind} == eval || ${kind} == base ]] || continue
+      [[ ${latency} == - ]] && latency=""
+      topup_one "${name}" "${kind}" "${policy}" "${latency}" "${stress}"
+    done < <(selected_steps)
+  fi
   say "latency campaign ${CAMPAIGN}: selected steps finished. Results: ${EVAL_ROOT}   Summary: ${0##*/} report"
 }
 
