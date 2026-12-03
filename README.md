@@ -1325,6 +1325,11 @@ training launches to `data/runs/<campaign>/<step>/`. The campaign name is
 `SPARR_CAMPAIGN` (default `latency_dec02`); trial counts are
 `SPARR_LAT_REF_TRIALS` (50), `SPARR_LAT_TRIALS` (30) and `SPARR_TRAIN_TRIALS`
 (200). Steps are listed in `docker/phase2/container/latency_campaign_plan.py`.
+A full campaign with uncropped camera frames needs roughly 300 GB (about 5 GB
+per 30-trial evaluation). `SPARR_SOURCE_FRAMES=0 ... latency_campaign.sh run`
+records only the crops the policy sees (about a fifth of the disk), keeps that
+choice for later runs, and lowers the free-disk guard from 150 to 40 GB
+(`SPARR_MIN_FREE_GB` overrides it).
 
 Evaluations use the evaluation seed (`SPARR_EVAL_SEED`, 1000) and the start and
 socket randomization of `phase1_live.yaml`. The first evaluation of each
