@@ -91,7 +91,9 @@ STEPS: list[tuple] = [
     (BASELINE, "A", "train", "a0_demos", "-", TRAIN, "-"),
     ("a1_baseline", "A", "eval", BASELINE, "-", REF, "-"),
     # B: the baseline policy under injected delay.
-    *_sweep("b1_all", "B", "eval", "all", [33, 66, 100, 133, 200]),
+    # all=200 left out: 200 ms stale robot state made the arm oscillate and tripped
+    # the Flexiv joint-torque limit (A4, 64 Nm) in every attempt on 2026-12-03.
+    *_sweep("b1_all", "B", "eval", "all", [33, 66, 100, 133]),
     *_sweep("b2_cameras", "B", "eval", "cameras", [33, 66, 133, 200]),
     *_sweep("b3_wrist1", "B", "eval", "wrist_1", [33, 66, 133, 200]),
     *_sweep("b4_robot", "B", "eval", "robot_state", [10, 20, 40, 66, 100]),
