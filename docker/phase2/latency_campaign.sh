@@ -5,9 +5,13 @@
 # residual trained with delay copes with it. Every step records the Pilot timing
 # trace. Steps (see container/latency_campaign_plan.py):
 #
-#   A  a1_baseline              baseline policy, no delay                   (50 trials)
-#      a2_base_only             base policy alone, no delay                 (50)
-#      a5_cpu_{half,full}       baseline policy, host CPU busy              (30 each)
+#   A  a2_base_only             base policy alone, no delay                 (50 trials)
+#      a0_phase1                fresh Phase 1 demonstrations: base policy, training
+#                               seed, until 30 accepted successes
+#      a0_demos                 export them as the campaign's demonstrations
+#      a0_train_baseline        train the baseline residual on them         (200 trials)
+#      a1_baseline              that residual, no delay                     (50)
+#      a5_cpu_{half,full}       baseline residual, host CPU busy            (30 each)
 #   B  b1_all_<ms>              whole observation delayed 33/66/100/133/200 (30 each)
 #      b2_cameras_<ms>          both cameras delayed 33/66/133/200
 #      b3_wrist1_<ms>           one camera delayed 33/66/133/200
@@ -22,11 +26,10 @@
 #      d3_stall_080[_sad060]    one tick in five 80 ms slower; executed late vs dropped
 #      d4_truepose_robot_<ms>   robot state 40/66/100 ms late, command built on the newest pose
 #
-#   latency_campaign.sh prepare --from-campaign <data/runs/NAME> [--run baseline] [--checkpoint best|last]
-#       take the baseline policy, demonstrations, promotion seed lengths and taught
-#       reset pose from an earlier training campaign (files are copied in)
-#   latency_campaign.sh prepare --policy PKL --reset-pose JSON [--demos PKL] [--seed-lengths JSON]
-#       the same from individual files (--demos is only needed for group C)
+#   latency_campaign.sh prepare --from-campaign <data/runs/NAME> | --reset-pose JSON
+#       the taught reset pose every collector starts with (an earlier campaign's
+#       _configs/reset_pose.json), and the configs. Demonstrations and the baseline
+#       residual are made fresh by steps a0_*.
 #   latency_campaign.sh plan                       the steps, their settings and state (no robot)
 #   latency_campaign.sh run [--group A,B,C,D] [--only STEP,STEP] [--from STEP] [--force]
 #       every selected step, back to back; finished steps are skipped, so after a
@@ -38,8 +41,9 @@
 #
 # Layout (SPARR_CAMPAIGN=latency_dec02 by default):
 #   data/eval/<campaign>/<step>/                 recordings + pilot_trace/ + STEP (its settings)
-#   data/runs/<campaign>/<train step>/<launch>/  group C training launches
-#   data/runs/<campaign>/_policy, _demos, _configs, _logs
+#   data/runs/<campaign>/_phase1/                the fresh Phase 1 recordings (a0_phase1)
+#   data/runs/<campaign>/<train step>/<launch>/  training launches (a0_train_baseline, group C)
+#   data/runs/<campaign>/_demos, _configs, _logs
 #
 # Before 'run': the container is up (session.sh start, from this checkout), the
 # Pilot library is built (tools/build_pilot.sh), and the robot driver and both
@@ -47,8 +51,9 @@
 # Live robot motion needs SPARR_ALLOW_LIVE=<robot serial>.
 #
 # Settings: SPARR_LAT_REF_TRIALS (50), SPARR_LAT_TRIALS (30), SPARR_TRAIN_TRIALS (200),
-# SPARR_EVAL_SEED (1000), SPARR_PILOT (1; 0 runs without the timing trace),
-# SPARR_LAT_C_CHECKPOINT (best | last: which checkpoint of a group C run is evaluated).
+# SPARR_LAT_DEMO_SUCCESSES (30), SPARR_EVAL_SEED (1000), SPARR_PILOT (1; 0 runs
+# without the timing trace), SPARR_LAT_C_CHECKPOINT (best | last: which checkpoint
+# of a trained residual is evaluated).
 
 set -euo pipefail
 
@@ -58,8 +63,9 @@ export SPARR_CAMPAIGN=${SPARR_CAMPAIGN:-latency_dec02}
 SPARR_CAMPAIGN_LIB=1 source "${HERE}/campaign.sh"
 
 PLAN_PY="${HERE}/container/latency_campaign_plan.py"
-POLICY="${RUNS_ROOT}/_policy/actor_params.pkl"
 EVAL_P1="${BASE_PHASE1%.yaml}.latency_eval.yaml"
+COLLECT_P1="${BASE_PHASE1%.yaml}.latency_phase1.yaml"
+PHASE1_DIR="${RUNS_ROOT}/_phase1"
 PILOT=${SPARR_PILOT:-1}
 C_CHECKPOINT=${SPARR_LAT_C_CHECKPOINT:-best}
 REPORT="${EVAL_ROOT}/_report"
@@ -128,77 +134,18 @@ selected_steps() {  # the step lines chosen by --group / --only / --from
 }
 
 step_done() {  # name kind
-  if [[ $2 == train ]]; then run_done "$1"; else [[ -f ${EVAL_ROOT}/$1/${DONE} ]]; fi
+  case $2 in
+    train)  run_done "$1" ;;
+    phase1) [[ -f ${PHASE1_DIR}/${DONE} ]] ;;
+    demos)  [[ -f ${RUNS_ROOT}/_demos/${DONE} ]] ;;
+    *)      [[ -f ${EVAL_ROOT}/$1/${DONE} ]] ;;
+  esac
 }
 
 # --- prepare ------------------------------------------------------------------------
-cmd_lat_prepare() {
-  local policy="" demos="" reset="" lengths="" from="" run=baseline ckpt=best
-  while (( $# )); do
-    case $1 in
-      --from-campaign) from=$(abspath "$2"); shift 2 ;;
-      --run)           run=$2; shift 2 ;;
-      --checkpoint)    ckpt=$2; shift 2 ;;
-      --policy)        policy=$(abspath "$2"); shift 2 ;;
-      --demos)         demos=$(abspath "$2"); shift 2 ;;
-      --reset-pose)    reset=$(abspath "$2"); shift 2 ;;
-      --seed-lengths)  lengths=$(abspath "$2"); shift 2 ;;
-      *) fail "unknown prepare option: $1 (see ${0##*/} --help)" ;;
-    esac
-  done
-  if [[ -n ${from} ]]; then
-    [[ -d ${from} ]] || fail "no such campaign folder: ${from}"
-    local launch json best final
-    launch=$(readlink -f "${from}/${run}/current") && [[ -d ${launch} ]] ||
-      fail "${from}/${run} has no current launch"
-    if [[ -z ${policy} ]]; then
-      policy="${launch}/actor_params.pkl"
-      # The checkpoint that campaign's evals picked as best, when it was exported.
-      json="$(dirname "$(dirname "${from}")")/eval/$(basename "${from}")/${run}/CHECKPOINTS.json"
-      if [[ ${ckpt} == best && -f ${json} ]]; then
-        read -r best final < <(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['best_step'], d['final_step'])" "${json}")
-        if (( best != final )) && [[ -f ${launch}/actor_params_step${best}.pkl ]]; then
-          policy="${launch}/actor_params_step${best}.pkl"
-        fi
-      fi
-    fi
-    [[ -n ${demos} ]] || demos="${from}/_demos/demos.pkl"
-    [[ -n ${reset} ]] || reset="${from}/_configs/reset_pose.json"
-    [[ -n ${lengths} || ! -f ${from}/_demos/promotion_seed_lengths.json ]] ||
-      lengths="${from}/_demos/promotion_seed_lengths.json"
-  fi
-  [[ -f ${policy} ]] || fail "no baseline policy at ${policy:-<--policy or --from-campaign>}"
-  [[ -f ${reset} ]] || fail "no reset pose at ${reset:-<--reset-pose or --from-campaign>} (a campaign's _configs/reset_pose.json)"
-  docker ps -q --filter "name=^${CONTAINER}$" | grep -q . || fail "container not running: ${SESSION} start"
-  docker exec "${CONTAINER}" test -d "${REPO}/docker" ||
-    fail "container ${CONTAINER} was started from another checkout and does not see ${REPO}: ${SESSION} stop, then ${SESSION} start"
-
-  mkdir -p "${RUNS_ROOT}/_policy" "${RUNS_ROOT}/_demos" "${CONFIGS}" "${LOGS}" "${EVAL_ROOT}"
-  # Copies, not links: the container only sees this checkout.
-  cp -fL "${policy}" "${POLICY}"
-  echo "${policy}" >"${RUNS_ROOT}/_policy/SOURCE"
-  say "baseline policy: ${policy}"
-  cp -fL "${reset}" "${RESET_JSON}"
-  if [[ -f ${demos} ]]; then
-    say "copying demonstrations ($(du -hL "${demos}" | cut -f1)): ${demos}"
-    cp -fL "${demos}" "${DEMOS}"
-    echo "${demos}" >"${RUNS_ROOT}/_demos/SOURCE"
-  else
-    say "no demonstrations given: groups A and B can run; group C needs 'prepare ... --demos PKL'"
-  fi
-  local length_args=()
-  if [[ -n ${lengths} ]]; then
-    [[ -f ${lengths} ]] || fail "no such seed-lengths file: ${lengths}"
-    cp -fL "${lengths}" "${SEED_LENGTHS}"
-    length_args=(--seed-lengths "${SEED_LENGTHS}")
-  fi
-
-  python3 "${CONFIGS_PY}" phase1 "${BASE_PHASE1}" "${TRAIN_P1}" "${RESET_JSON}" >/dev/null
-  python3 "${PLAN_PY}" eval-p1 "${BASE_PHASE1}" "${EVAL_P1}" "${EVAL_SEED}" "${RESET_JSON}" >/dev/null
-  python3 "${PLAN_PY}" configs "${BASE_PHASE2}" "${CONFIGS}" "${length_args[@]}" >/dev/null
-  say "validating the configs"
+validate_configs() {
   local f
-  for f in "${TRAIN_P1}" "${EVAL_P1}"; do
+  for f in "${TRAIN_P1}" "${EVAL_P1}" "$@"; do
     cexec python3 -c "from sparr_phase1_collection.configuration import CollectionConfig as C; \
 c = C.load('${f}'); assert c.trial_control.reset_flange_pose_world_xyzw" || fail "invalid config: ${f}"
   done
@@ -206,6 +153,40 @@ c = C.load('${f}'); assert c.trial_control.reset_flange_pose_world_xyzw" || fail
     cexec python3 -c "from sparr_phase2_residual.config import Phase2Config as C; C.load('${f}')" ||
       fail "invalid config: ${f}"
   done
+}
+
+write_configs() {  # the Phase 1 and Phase 2 configs, with the seed lengths once demos exist
+  local length_args=()
+  [[ -f ${SEED_LENGTHS} && -f ${RUNS_ROOT}/_demos/${DONE} ]] && length_args=(--seed-lengths "${SEED_LENGTHS}")
+  python3 "${CONFIGS_PY}" phase1 "${BASE_PHASE1}" "${TRAIN_P1}" "${RESET_JSON}" >/dev/null
+  python3 "${PLAN_PY}" eval-p1 "${BASE_PHASE1}" "${EVAL_P1}" "${EVAL_SEED}" "${RESET_JSON}" >/dev/null
+  python3 "${PLAN_PY}" configs "${BASE_PHASE2}" "${CONFIGS}" "${length_args[@]}" >/dev/null
+}
+
+cmd_lat_prepare() {
+  local reset="" from=""
+  while (( $# )); do
+    case $1 in
+      --from-campaign) from=$(abspath "$2"); shift 2 ;;
+      --reset-pose)    reset=$(abspath "$2"); shift 2 ;;
+      *) fail "unknown prepare option: $1 (see ${0##*/} --help)" ;;
+    esac
+  done
+  if [[ -n ${from} && -z ${reset} ]]; then
+    [[ -d ${from} ]] || fail "no such campaign folder: ${from}"
+    reset="${from}/_configs/reset_pose.json"
+  fi
+  [[ -f ${reset} ]] || fail "no reset pose at ${reset:-<--reset-pose or --from-campaign>} (a campaign's _configs/reset_pose.json)"
+  docker ps -q --filter "name=^${CONTAINER}$" | grep -q . || fail "container not running: ${SESSION} start"
+  docker exec "${CONTAINER}" test -d "${REPO}/docker" ||
+    fail "container ${CONTAINER} was started from another checkout and does not see ${REPO}: ${SESSION} stop, then ${SESSION} start"
+
+  mkdir -p "${RUNS_ROOT}/_demos" "${CONFIGS}" "${LOGS}" "${EVAL_ROOT}"
+  cp -fL "${reset}" "${RESET_JSON}"
+  say "reset pose: ${reset}"
+  write_configs
+  say "validating the configs"
+  validate_configs
   if [[ ${PILOT} == 1 && ! -e ${REPO}/.pilot/libpilot.so ]]; then
     say "NOTE: no ${REPO}/.pilot/libpilot.so yet -- build it before 'run': tools/build_pilot.sh <pilot checkout>"
   fi
@@ -214,7 +195,7 @@ c = C.load('${f}'); assert c.trial_control.reset_flange_pose_world_xyzw" || fail
 
 require_lat_prepared() {
   local f missing=()
-  for f in "${POLICY}" "${RESET_JSON}" "${EVAL_P1}" "${TRAIN_P1}" "${CONFIGS}/baseline.yaml"; do
+  for f in "${RESET_JSON}" "${EVAL_P1}" "${TRAIN_P1}" "${CONFIGS}/baseline.yaml"; do
     [[ -f ${f} ]] || missing+=("${f}")
   done
   if (( ${#missing[@]} )); then
@@ -229,9 +210,8 @@ require_lat_prepared() {
 }
 
 # --- one measurement step: a fixed policy (or the base policy alone) for N trials ----
-policy_params() {  # p0 | <train step> -> the params file to evaluate
+policy_params() {  # <train step> -> the params file to evaluate
   local policy=$1 launch sel best final
-  if [[ ${policy} == p0 ]]; then echo "${POLICY}"; return 0; fi
   run_done "${policy}" || return 1
   launch=$(readlink -f "${RUNS_ROOT}/${policy}/current")
   if [[ ${C_CHECKPOINT} == last ]]; then echo "${launch}/actor_params.pkl"; return 0; fi
@@ -279,9 +259,88 @@ measure_one() {
   { echo "campaign ${CAMPAIGN} step ${name}"; echo "finished $(date -u +%FT%TZ)"; tail -1 "${tlog}"; } >"${out}/${DONE}"
 }
 
+# --- fresh Phase 1 demonstrations ----------------------------------------------------
+phase1_files() {  # the closed Phase 1 recordings (a crashed session's .partial.h5 is left out)
+  local f
+  for f in "${PHASE1_DIR}"/*.h5; do
+    [[ -f ${f} && ${f} != *.partial.h5 ]] && echo "${f}"
+  done
+  return 0
+}
+
+accepted_successes() {  # accepted trials in the Phase 1 recordings so far
+  local files; mapfile -t files < <(phase1_files)
+  (( ${#files[@]} )) || { echo 0; return 0; }
+  cexec python3 -c "import sys, h5py
+n = 0
+for path in sys.argv[1:]:
+    with h5py.File(path, 'r') as f:
+        n += sum(bool(g.attrs.get('accepted', False)) for g in f['trials'].values())
+print(n)" "${files[@]}" | tail -1
+}
+
+# The base policy (sampled, training seed, same randomization as everything else)
+# until N trials are accepted. A stopped collection resumes: the next session only
+# collects what is still missing, into the same folder.
+collect_phase1() {
+  local name=$1 successes=$2 have need
+  check_disk
+  mkdir -p "${PHASE1_DIR}" "${LOGS}"
+  have=$(accepted_successes)
+  need=$((successes - have))
+  if (( need <= 0 )); then
+    say "${name}: ${have} accepted successes already recorded in ${PHASE1_DIR}"
+  else
+    python3 "${PLAN_PY}" collect-p1 "${BASE_PHASE1}" "${COLLECT_P1}" "${RESET_JSON}" "${need}" >/dev/null
+    validate_configs "${COLLECT_P1}"
+    local clog="${LOGS}/${name}.collector.log" tlog="${LOGS}/${name}.trials.log"
+    { echo "step ${name}"; echo "kind phase1 (base policy sampled, training seed)";
+      echo "target ${successes} accepted successes (${have} already recorded)";
+      echo "pilot ${PILOT}"; echo "started $(date -u +%FT%TZ)"; } >>"${PHASE1_DIR}/STEP"
+    ACTIVE="${name}"
+    say "=== ${name}: fresh Phase 1 demonstrations, ${need} more accepted successes -> ${PHASE1_DIR}"
+    SPARR_CONFIG="${COLLECT_P1}" SPARR_LATENCY="" SPARR_PILOT="${PILOT}" \
+      "${SESSION}" base --out "${PHASE1_DIR}" </dev/null >>"${clog}" 2>&1 &
+    BG_PIDS+=($!)
+    wait_for_collector "${BG_PIDS[-1]}" 600 ||
+      { close_session; fail "${name}: the collector did not come up (see ${clog})"; }
+    local rc=0
+    # 0 trials: run until the session reaches its target_successes.
+    run_trials 0 "${tlog}" || rc=$?
+    tail -2 "${tlog}" | sed 's/^/    /'
+    close_session
+    (( rc == 0 )) || fail "${name} stopped early (exit ${rc}; see ${tlog}). Rerun: ${0##*/} run --from ${name}"
+    have=$(accepted_successes)
+    (( have >= successes )) || fail "${name}: only ${have} of ${successes} accepted successes recorded. Rerun: ${0##*/} run --from ${name}"
+  fi
+  { echo "campaign ${CAMPAIGN} step ${name}"; echo "finished $(date -u +%FT%TZ)";
+    echo "accepted successes ${have}"; } >"${PHASE1_DIR}/${DONE}"
+}
+
+export_demos() {
+  local name=$1 files lengths
+  [[ -f ${PHASE1_DIR}/${DONE} ]] || fail "${name}: no finished Phase 1 collection in ${PHASE1_DIR} (step a0_phase1)"
+  mapfile -t files < <(phase1_files)
+  mkdir -p "${RUNS_ROOT}/_demos" "${LOGS}"
+  rm -f "${RUNS_ROOT}/_demos/${DONE}"
+  say "=== ${name}: exporting demonstrations from ${#files[@]} session(s) in ${PHASE1_DIR}"
+  SPARR_PHASE2_CONFIG="${BASE_PHASE2}" "${SESSION}" demos "${files[@]}" -o "${DEMOS}" </dev/null |
+    tee "${LOGS}/demos.log" || fail "${name}: demonstration export failed (see ${LOGS}/demos.log)"
+  [[ -f ${DEMOS} ]] || fail "${name}: no demonstrations were written"
+  lengths=$(sed -n 's/.*promotion_seed_lengths: *\(\[.*\]\).*/\1/p' "${LOGS}/demos.log" | tail -1)
+  [[ -n ${lengths} ]] || fail "${name}: the export printed no promotion_seed_lengths"
+  echo "${lengths}" >"${SEED_LENGTHS}"
+  printf '%s\n' "${files[@]}" >"${RUNS_ROOT}/_demos/SOURCE"
+  touch "${RUNS_ROOT}/_demos/${DONE}"
+  write_configs
+  validate_configs
+  say "${name}: demonstrations ${DEMOS}; training configs now carry their promotion seed lengths"
+}
+
 train_step() {  # a fresh residual trained with the step's latency
   local name=$1 latency=$2 trials=$3
-  [[ -f ${DEMOS} ]] || fail "${name}: no demonstrations at ${DEMOS}: ${0##*/} prepare ... --demos PKL"
+  [[ -f ${DEMOS} && -f ${RUNS_ROOT}/_demos/${DONE} ]] ||
+    fail "${name}: no fresh demonstrations yet (steps a0_phase1 and a0_demos)"
   TRAIN_TRIALS=${trials}
   export SPARR_LATENCY="${latency}" SPARR_PILOT="${PILOT}"
   train_one "${name}"
@@ -298,22 +357,31 @@ cmd_lat_run() {
     if step_done "${name}" "${kind}" && [[ ${FORCE} == 0 ]]; then
       say "${name}: already done, skipping"; continue
     fi
-    if [[ ${kind} == train ]]; then train_step "${name}" "${latency}" "${trials}"
-    else measure_one "${name}" "${kind}" "${policy}" "${latency}" "${trials}" "${stress}"; fi
+    case ${kind} in
+      train)  train_step "${name}" "${latency}" "${trials}" ;;
+      phase1) collect_phase1 "${name}" "${trials}" ;;
+      demos)  export_demos "${name}" ;;
+      *)      measure_one "${name}" "${kind}" "${policy}" "${latency}" "${trials}" "${stress}" ;;
+    esac
   done < <(selected_steps)
   say "latency campaign ${CAMPAIGN}: selected steps finished. Results: ${EVAL_ROOT}   Summary: ${0##*/} report"
 }
 
 cmd_lat_plan() {
   parse_run_opts "$@"
-  echo "campaign ${CAMPAIGN}   policy ${POLICY} $([[ -f ${POLICY} ]] && echo "(ready: $(cat "${RUNS_ROOT}/_policy/SOURCE" 2>/dev/null))" || echo '(missing: run prepare)')"
-  echo "demos ${DEMOS} $([[ -f ${DEMOS} ]] && echo '(ready)' || echo '(missing: needed for group C only)')   Pilot trace: $([[ ${PILOT} == 1 ]] && echo on || echo off)"
-  printf '%-28s %-3s %-6s %-20s %-5s %-6s %-5s %s\n' step grp kind policy cpu trials state latency
-  local name group kind policy latency trials stress total=0 todo=0 state
+  echo "campaign ${CAMPAIGN}   reset pose $([[ -f ${RESET_JSON} ]] && echo ready || echo 'missing: run prepare')   Pilot trace: $([[ ${PILOT} == 1 ]] && echo on || echo off)"
+  echo "fresh Phase 1 data ${PHASE1_DIR}   demonstrations ${DEMOS} $([[ -f ${RUNS_ROOT}/_demos/${DONE} ]] && echo '(exported)' || echo '(not yet: a0_phase1, a0_demos)')"
+  printf '%-28s %-3s %-6s %-20s %-5s %-7s %-5s %s\n' step grp kind policy cpu trials state latency
+  local name group kind policy latency trials stress total=0 todo=0 state shown
   while IFS='|' read -r name group kind policy latency trials stress; do
     state=todo; step_done "${name}" "${kind}" && state=done
+    shown=${trials}
+    case ${kind} in
+      phase1) shown="${trials}succ"; trials=$((trials * 2)) ;;  # ~50% base success: about twice the trials
+      demos)  shown="-" ;;
+    esac
     total=$((total + trials)); [[ ${state} == todo ]] && todo=$((todo + trials))
-    printf '%-28s %-3s %-6s %-20s %-5s %-6s %-5s %s\n' "${name}" "${group}" "${kind}" "${policy}" "${stress}" "${trials}" "${state}" "${latency}"
+    printf '%-28s %-3s %-6s %-20s %-5s %-7s %-5s %s\n' "${name}" "${group}" "${kind}" "${policy}" "${stress}" "${shown}" "${state}" "${latency}"
   done < <(selected_steps)
   # ~20 s per trial plus ~2 min to start and stop each step's collector.
   echo "selected: ${total} trials, ${todo} still to run (roughly $(( (todo * 20 + 59) / 60 )) min of trials plus ~2 min per step)"
