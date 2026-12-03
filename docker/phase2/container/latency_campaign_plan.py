@@ -109,9 +109,13 @@ STEPS: list[tuple] = [
     # D: the delay stays, its handling changes (baseline policy).
     # D1: cameras arrive late with their true stamps; newest-per-stream against
     # capture-time alignment.
+    # Not aligned at 200 ms: aligned sync also takes the robot state ~200 ms back
+    # (to the cameras' capture time) and the command is built on that pose, the
+    # condition that tripped the joint-torque limit in b1_all_200.
     *[(f"d1_transport_{sync}_{d:03d}", "D", "eval", BASELINE,
        f"cameras={d},mode=transport,sync={sync}", COND, "-")
-      for d in (66, 133, 200) for sync in ("latest", "aligned")],
+      for d in (66, 133, 200) for sync in ("latest", "aligned")
+      if not (sync == "aligned" and d > 133)],
     # D3: slow inference. Every tick slower; then occasional 80 ms stalls, executed
     # late against dropped when older than 60 ms.
     ("d3_infer_030", "D", "eval", BASELINE, "inference_delay=30", COND, "-"),
