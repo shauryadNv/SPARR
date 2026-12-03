@@ -312,8 +312,18 @@ measure_dir() {  # out kind params latency trials stress
   name=$(basename "${out}")
   [[ ${kind} != eval || -f ${params} ]] || fail "${name}: no ${params}"
   check_disk
+  # Recordings already here are from an attempt that did not finish (or a --force
+  # redo): move them aside so this step's folder holds exactly one complete run.
+  if compgen -G "${out}/*.h5" >/dev/null || [[ -d ${out}/pilot_trace ]]; then
+    local aside
+    aside="${EVAL_ROOT}/_superseded/${name}/$([[ -f ${out}/${DONE} ]] && echo redone || echo interrupted)_$(date -u +%Y%m%dT%H%M%SZ)"
+    mkdir -p "${aside}"
+    find "${out}" -mindepth 1 -maxdepth 1 -exec mv -t "${aside}" {} +
+    say "${name}: moved the recordings of an earlier, unfinished attempt to ${aside}"
+  fi
   mkdir -p "${out}" "${EVAL_ROOT}/_logs"
   local clog="${EVAL_ROOT}/_logs/${name}.collector.log" tlog="${EVAL_ROOT}/_logs/${name}.trials.log"
+  [[ -s ${tlog} ]] && echo "==== new attempt $(date -u +%FT%TZ) ====" >>"${tlog}"
   { echo "step ${name}"; echo "kind ${kind}"; echo "policy ${params:-base policy alone}";
     echo "latency ${latency:-none}"; echo "cpu_stress ${stress}"; echo "trials ${trials}";
     echo "pilot ${PILOT}"; echo "eval_seed ${EVAL_SEED}"; echo "started $(date -u +%FT%TZ)"; } >"${out}/STEP"
