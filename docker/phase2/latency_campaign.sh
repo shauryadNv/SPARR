@@ -17,11 +17,11 @@
 #      b3_wrist1_<ms>           one camera delayed 33/66/133/200
 #      b4_robot_<ms>            robot state delayed 10/20/40/66/100
 #      b5_base_robot_<ms>       base policy alone, robot state delayed 20/40/66/100
-#   C  c1_phase1_all066         fresh Phase 1 demonstrations with all=66 ms (until 30 successes)
-#      c1_demos_all066          exported
-#      c1_train_all066          a residual trained on them, with all=66 ms  (200 trials)
-#      c1_eval_all{000,066,133} its best checkpoint at 0 / 66 / 133 ms      (30 each)
-#      c2_*_cameras066          the same with cameras=66
+#   C  c2_phase1_cameras066     fresh Phase 1 demonstrations with cameras=66 ms (until 30 successes)
+#      c2_demos_cameras066      exported
+#      c2_train_cameras066      a residual trained on them, with cameras=66 ms  (200 trials)
+#      c2_eval_cameras{000,066,133} its best checkpoint at 0 / 66 / 133 ms  (30 each)
+#      (c1, the same with all=66, was dropped: training oscillated; see the plan)
 #   D  d1_transport_{latest,aligned}_<ms>  cameras arrive 66/133/200 ms late with true
 #                               stamps: newest per stream vs capture-time aligned (30 each)
 #      d3_infer_{030,060}       every tick 30 / 60 ms slower
@@ -69,7 +69,7 @@
 # An interrupted top-up continues from where it stopped on the next 'run'.
 #
 # Checkpoints: the first eval step of each trained residual (a1_baseline,
-# c1_eval_all066, c2_eval_cameras066) evaluates every checkpoint tied for the best
+# c2_eval_cameras066) evaluates every checkpoint tied for the best
 # last-20 training success (the latest in <step>/, the others in <step>_step<N>/)
 # and picks the one with the highest eval success (a tie goes to the later
 # checkpoint). Every later eval of that residual uses the picked checkpoint; the

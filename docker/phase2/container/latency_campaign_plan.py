@@ -104,7 +104,11 @@ STEPS: list[tuple] = [
     # C: Phase 1 demonstrations and residual training both with delay; then the
     # residual evaluated with it (first: that eval picks the checkpoint), without
     # it, and with twice it.
-    *_trained("c1", "all", 66, [66, 0, 133]),
+    # c1 (all=66) left out: with the robot state ~one control tick old, training
+    # rollouts went into a period-2 wrist oscillation (A5/A7 flipping +-1.5-3 deg every
+    # 15 Hz tick, up to 2 rad/s, A3 torque +-30 Nm) that grew as training went on and
+    # tripped the joint-torque guard (2026-12-04). Its Phase 1 demos (c1_phase1_all066,
+    # c1_demos_all066) were collected and are kept; the training was stopped at trial 14.
     *_trained("c2", "cameras", 66, [66, 0, 133]),
     # D: the delay stays, its handling changes (baseline policy).
     # D1: cameras arrive late with their true stamps; newest-per-stream against

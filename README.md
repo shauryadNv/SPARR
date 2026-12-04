@@ -1286,7 +1286,7 @@ the Pilot timing trace.
 | --- | --- | --- |
 | A | `a2_base_only`, `a0_phase1`, `a0_demos`, `a0_train_baseline`, `a1_baseline`, `a5_cpu_half`, `a5_cpu_full` | nothing (reference): the base policy alone; then fresh Phase 1 demonstrations, the baseline residual trained on them and evaluated; then with the host CPU kept busy |
 | B | `b1_all_<ms>`, `b2_cameras_<ms>`, `b3_wrist1_<ms>`, `b4_robot_<ms>`, `b5_base_robot_<ms>` | a policy trained without delay, run with injected delay |
-| C | `c1_{phase1,demos,train}_all066` + `c1_eval_all{000,066,133}`, `c2_*_cameras066` + `c2_eval_cameras{000,066,133}` | fresh Phase 1 demonstrations and residual training both with delay; the residual then run without it, with it and with twice it |
+| C | `c2_{phase1,demos,train}_cameras066` + `c2_eval_cameras{000,066,133}` | fresh Phase 1 demonstrations and residual training both with delay; the residual then run without it, with it and with twice it. (`c1_*_all066`, the same with every stream delayed, was dropped: training at all=66 ms went into a wrist oscillation that grew until the joint-torque guard stopped trials.) |
 | D | `d1_transport_{latest,aligned}_<ms>`, `d3_infer_<ms>`, `d3_stall_080`, `d3_stall_080_sad060`, `d4_truepose_robot_<ms>` | the delay stays, its handling changes: capture-time alignment, stale-action discard, composing on the newest pose |
 
 ```bash
@@ -1339,7 +1339,7 @@ baseline policy again without injected delay, as a check for drift.
 
 Evaluations use the evaluation seed (`SPARR_EVAL_SEED`, 1000) and the start and
 socket randomization of `phase1_live.yaml`. The first evaluation of each
-trained residual (`a1_baseline`, `c1_eval_all066`, `c2_eval_cameras066`)
+trained residual (`a1_baseline`, `c2_eval_cameras066`)
 evaluates every checkpoint tied for the best last-20 training success, the
 latest in `<step>/` and the others in `<step>_step<N>/`, and picks the one with
 the highest evaluation success (a tie goes to the later checkpoint); every
