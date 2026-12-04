@@ -310,6 +310,25 @@ def guard_pose_command(
     return GuardDecision(GuardStatus.ACCEPT)
 
 
+def joint_torque_violations(
+    tau: Sequence[float], limits: Sequence[float | None]
+) -> list[tuple[int, float, float]]:
+    """Joints whose measured torque magnitude exceeds its guard limit.
+
+    Returns ``(joint index, measured torque, limit)`` for each, in joint order.
+    A ``None`` limit leaves that joint unchecked; joints beyond the shorter of
+    the two sequences are not checked. A non-finite torque counts as a
+    violation, so a corrupt sample cannot hide a real overload.
+    """
+    out = []
+    for index, (value, limit) in enumerate(zip(tau, limits)):
+        if limit is None:
+            continue
+        value = float(value)
+        if not math.isfinite(value) or abs(value) > float(limit):
+            out.append((index, value, float(limit)))
+    return out
+
 def _quaternion_distance_rad(
     first: Sequence[float],
     second: Sequence[float],
@@ -330,4 +349,5 @@ __all__ = [
     "StateGuardConfig",
     "guard_pose_command",
     "guard_robot_state",
+    "joint_torque_violations",
 ]

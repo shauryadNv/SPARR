@@ -76,7 +76,13 @@ from .provenance import (
 from .records import build_action_record, build_observation_record
 from .robot_state import RobotStateAdapterError, RobotStateSnapshot, adapt_robot_states
 from .rsl_rl_runtime import load_rsl_rl_policy
-from .safety import GuardDecision, GuardStatus, RobotStateGuard, StateGuardConfig
+from .safety import (
+    GuardDecision,
+    GuardStatus,
+    RobotStateGuard,
+    StateGuardConfig,
+    joint_torque_violations,
+)
 from .trial_state_machine import (
     AXIS_TOLERANCE_SUCCESS_METRICS,
     PoseNoise,
@@ -95,6 +101,19 @@ GUARD_CAMERA_SKEW = 1 << 3
 GUARD_POLICY = 1 << 4
 GUARD_COMMAND_PUBLISH = 1 << 5
 GUARD_WRITER = 1 << 6
+GUARD_JOINT_TORQUE = 1 << 7
+
+#: States in which the joint-torque guard acts: the robot is being commanded.
+_TORQUE_GUARD_STATES = frozenset(
+    {
+        TrialState.RETRACTING,
+        TrialState.MOVING_TO_START,
+        TrialState.SETTLING,
+        TrialState.READY,
+        TrialState.RUNNING,
+        TrialState.HOLDING,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -473,6 +492,8 @@ class Phase1CollectorNode(Node):
         # settle/hold timeout) is rerun at the same index rather than skipped.
         self._rollout_started = False
         self._rejected_before_rollout = False
+        #: Set once the joint-torque guard has ended the current attempt.
+        self._torque_guard_tripped = False
         #: How many times the current attempt index has already been replayed.
         self._attempt_repeat_index = 0
         self._accepted_successes = 0
@@ -593,8 +614,48 @@ class Phase1CollectorNode(Node):
                     self._latest_receive_monotonic_ns,
                     snapshot,
                 )
+            self._joint_torque_guard(snapshot)
         if self._pilot is not None:
             self._pilot.ingest(pilot_bridge.ROBOT_STREAM, snapshot.ros_timestamp_ns)
+
+    def _joint_torque_guard(self, snapshot) -> None:
+        """End the attempt before a joint reaches the controller's torque limit.
+
+        Runs on every robot state (1 kHz-class), not the 15 Hz control tick, so it
+        sees a torque spike between ticks. On a trip it commands the current pose,
+        so the controller stops pushing toward the last target, and then stops a
+        rollout as a failure or rejects a reposition/settle. Nothing is published
+        in a terminal state, so the hold stays the last command. Caller holds the
+        lock.
+        """
+        limits = self._config.trial_control.max_joint_torque_nm
+        if limits is None or self._torque_guard_tripped:
+            return
+        state = self._state_machine.state
+        if state not in _TORQUE_GUARD_STATES:
+            return
+        violations = joint_torque_violations(snapshot.tau, limits)
+        if not violations:
+            return
+        self._torque_guard_tripped = True
+        joint, value, limit = max(violations, key=lambda v: abs(v[1]) / v[2])
+        detail = f"joint torque guard: A{joint + 1} {value:+.1f} Nm (guard {limit:.1f})"
+        if self._command_publisher is not None and self._flange_to_tcp is not None:
+            try:
+                self._publish_tcp_target(compose_poses(snapshot.anchor_pose, self._flange_to_tcp))
+                detail += "; holding the current pose"
+            except Exception as exc:  # the stop below must still happen
+                detail += f"; hold command failed ({exc})"
+        if state in {TrialState.RUNNING, TrialState.HOLDING}:
+            self._state_machine.transition(TrialEvent.TIMEOUT, time.monotonic_ns())
+            self._auto_outcome = "torque_guard"
+            self._terminal_reason = "joint_torque_guard"
+            detail += "; rollout stopped (failure)"
+        else:
+            self._reject_trial("joint_torque_guard", GUARD_JOINT_TORQUE)
+            detail += f"; {state.value} rejected"
+        self._last_diagnostic_reason = detail
+        self.get_logger().error(detail)
 
     def _image_callback(self, camera_name: str, message: Image) -> None:
         if self._camera_buffer is None:
@@ -973,6 +1034,7 @@ class Phase1CollectorNode(Node):
         self._auto_outcome = "in_progress"
         self._rollout_started = False
         self._rejected_before_rollout = False
+        self._torque_guard_tripped = False
         self._state_machine = TrialStateMachine()
         now = time.monotonic_ns()
         self._state_machine.transition(TrialEvent.BEGIN, now)

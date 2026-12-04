@@ -158,6 +158,13 @@ trial_control:
   stable_steps: 1
   # Fail the rollout if the tool drifts this far laterally from the socket.
   max_lateral_offset_m: 0.040
+  # Joint-torque guard (Nm, A1..A7; null skips a joint). When a joint's measured
+  # |torque| passes its value the collector holds the current pose and ends the
+  # trial: a rollout as a failure, a reposition as a rejected attempt. Set ~14%
+  # under the Rizon 4 limits (123/123/64/64/39/39/39) so it acts before the
+  # controller faults. Over 911 campaign trials only the one that faulted the
+  # robot (A4 -72 Nm) went past these; normal insertions peak near A4 -53 Nm.
+  max_joint_torque_nm: [105.0, 105.0, 55.0, 55.0, 33.0, 33.0, 33.0]
 
 runtime:
   # shadow: record without commanding motion. Overridden by `session.sh collect`.

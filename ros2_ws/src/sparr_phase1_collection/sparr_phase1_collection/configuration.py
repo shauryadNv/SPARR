@@ -302,6 +302,12 @@ class TrialControlConfig:
     #: Abort when the tool keypoint is this far laterally (world xy) from the
     #: socket keypoint; None disables the check.
     max_lateral_offset_m: Optional[float] = None
+    #: End the trial before the controller's own joint-torque limit faults the
+    #: robot: when a joint's measured |torque| (Nm, A1..A7) passes its value, the
+    #: collector commands the current pose (so the controller stops pushing) and
+    #: stops the rollout as a failure, or rejects the attempt during a
+    #: reposition. ``null`` leaves a joint unchecked; None disables the guard.
+    max_joint_torque_nm: Optional[tuple[Optional[float], ...]] = None
     position_tolerance_m: Optional[float] = None
     orientation_tolerance_rad: Optional[float] = None
     stable_steps: Optional[int] = None
@@ -316,6 +322,7 @@ class TrialControlConfig:
     #: Fields for which ``None`` is a valid setting, not a placeholder.
     OPTIONAL_FIELDS = (
         "max_lateral_offset_m",
+        "max_joint_torque_nm",
         "retraction_clearance_m",
         "reset_flange_pose_world_xyzw",
         "flange_to_tcp_xyzw",
@@ -464,6 +471,20 @@ class CollectionConfig:
             trial_control_data["retraction_offset_world_m"] = _triple(
                 retraction, "trial_control.retraction_offset_world_m"
             )
+        torque = trial_control_data.get("max_joint_torque_nm")
+        if torque is not None:
+            if not isinstance(torque, (list, tuple)):
+                raise ConfigurationError(
+                    "trial_control.max_joint_torque_nm must be a list (one value per joint, null to skip)"
+                )
+            try:
+                trial_control_data["max_joint_torque_nm"] = tuple(
+                    None if v is None else float(v) for v in torque
+                )
+            except (TypeError, ValueError) as exc:
+                raise ConfigurationError(
+                    f"trial_control.max_joint_torque_nm must hold numbers or null: {exc}"
+                ) from exc
         for key in ("reset_flange_pose_world_xyzw", "flange_to_tcp_xyzw"):
             if trial_control_data.get(key) is not None:
                 trial_control_data[key] = _pose7(trial_control_data[key], f"trial_control.{key}")
@@ -769,6 +790,12 @@ class CollectionConfig:
         ):
             if value is not None and (not math.isfinite(value) or value <= 0.0):
                 errors.append(f"trial_control.{name} must be finite and positive")
+        if control.max_joint_torque_nm is not None:
+            values = [v for v in control.max_joint_torque_nm if v is not None]
+            if not values:
+                errors.append("trial_control.max_joint_torque_nm has no joint to check")
+            elif any(not math.isfinite(v) or v <= 0.0 for v in values):
+                errors.append("trial_control.max_joint_torque_nm values must be finite and positive")
         if control.stable_steps is not None and (
             isinstance(control.stable_steps, bool)
             or not isinstance(control.stable_steps, int)
